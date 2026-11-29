@@ -185,11 +185,6 @@ section table{font-size:13px}
 .kpi .ic{width:22px;height:22px}
 .kpi{gap:6px}
 .kpi b{font-size:13px;white-space:nowrap}
-.sbar{grid-template-columns:1.25fr .9fr .9fr 1.25fr}
-.sbar .si:last-child b{white-space:nowrap;overflow-wrap:normal}
-#fatura table{width:100%;border-collapse:collapse;margin-top:6px}
-.f-info{flex-wrap:wrap;justify-content:flex-start;gap:4px 24px}
-.f-top{gap:16px}
 </style></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6"/></symbol>
@@ -229,7 +224,7 @@ section table{font-size:13px}
 
 <section class="view" id="vAbrir">
   <div class="sh"><h2>Abrir Caixa</h2><button class="back" onclick="location.href='index.html'">← Início</button></div>
-  <select id="aTurno"><option value="">1º Turno</option><option>Manhã</option><option>Noite</option></select>
+  <select id="aTurno"><option value="">1º Turno</option><option>Manhã</option><option>Tarde</option><option>Noite</option></select>
   <input id="aFundo" type="number" min="0" placeholder="2º Fundo do caixa (Kz)">
   <select id="aUser"><option value="">3º Utilizador</option></select>
   <input id="aPasse" type="password" autocomplete="off" placeholder="4º Passe (código secreto)">
@@ -243,9 +238,9 @@ section table{font-size:13px}
   <div class="kpis" id="kpis"></div>
   <div class="avisoStock"></div>
   <div class="tiles">
-    <button class="tile" onclick="ir('vAtend')"><span class="ti"><svg class='ic'><use href='#i-pos'/></svg></span><span class="sep"></span><span class="tx">Atendimento<small>Mesas e pedidos</small></span><span class="chev"><svg class='ic'><use href='#i-chev'/></svg></span></button>
-    <button class="tile" onclick="ir('vConta')"><span class="ti"><svg class='ic'><use href='#i-wallet'/></svg></span><span class="sep"></span><span class="tx">Pedir Conta<small>Pagamento e fatura</small></span><span class="chev"><svg class='ic'><use href='#i-chev'/></svg></span></button>
-    <button class="tile" onclick="ir('vHist')"><span class="ti"><svg class='ic'><use href='#i-history'/></svg></span><span class="sep"></span><span class="tx">Histórico de Pedidos<small>Faturas e aberturas</small></span><span class="chev"><svg class='ic'><use href='#i-chev'/></svg></span></button>
+    <button class="tile" onclick="ir('vAtend')"><span class="ti"><svg class='ic'><use href='#i-pos'/></svg></span><span class="sep"></span><span class="tx">Atendimento<small>Vendas e carrinho</small></span><span class="chev"><svg class='ic'><use href='#i-chev'/></svg></span></button>
+    <button class="tile" onclick="ir('vConta')"><span class="ti"><svg class='ic'><use href='#i-wallet'/></svg></span><span class="sep"></span><span class="tx">Finalizar Venda<small>Pagamento e fatura</small></span><span class="chev"><svg class='ic'><use href='#i-chev'/></svg></span></button>
+    <button class="tile" onclick="ir('vHist')"><span class="ti"><svg class='ic'><use href='#i-history'/></svg></span><span class="sep"></span><span class="tx">Histórico de Vendas<small>Faturas e aberturas</small></span><span class="chev"><svg class='ic'><use href='#i-chev'/></svg></span></button>
     <button class="tile" onclick="ir('vFecho')"><span class="ti"><svg class='ic'><use href='#i-pos'/></svg></span><span class="sep"></span><span class="tx">Fecho de Caixa<small>Encerrar o turno</small></span><span class="chev"><svg class='ic'><use href='#i-chev'/></svg></span></button>
     <button class="tile" onclick="mudarPasta()"><span class="ti"><svg class='ic'><use href='#i-folder'/></svg></span><span class="sep"></span><span class="tx">Pasta das Faturas<small id="pastaNome"></small></span><span class="chev"><svg class='ic'><use href='#i-chev'/></svg></span></button>
   </div>
@@ -254,26 +249,25 @@ section table{font-size:13px}
 <section class="view hidden" id="vAtend">
   <div class="sh"><h2>Atendimento</h2><button class="back" onclick="ir('vMenu')">← Voltar</button></div>
   <div class="avisoStock"></div>
-  <select id="mesaSelect" class="mesaSel" onchange="selecionarMesa(this.value)"><option value="">Selecione a Mesa</option></select>
+  <select id="mesaSelect" class="mesaSel" onchange="selecionarMesa(this.value)"><option value="">Selecione a Venda</option></select>
   <select id="categoriaAtendimento" onchange="limparProd()">
-    <option value="">Escolha a categoria</option><option value="Comida">Comida</option>
-    <option value="Bebida">Bebida</option><option value="Petisco">Petisco</option>
+    <option value="">Todas as categorias</option><option value="Bebidas">Bebidas</option><option value="Snacks e Doces">Snacks e Doces</option><option value="Mercearia">Mercearia</option><option value="Higiene e Limpeza">Higiene e Limpeza</option><option value="Frescos e Congelados">Frescos e Congelados</option><option value="Outros">Outros</option>
   </select>
   <div class="combo sbox"><svg class='ic'><use href='#i-search'/></svg>
-    <input id="prodBusca" placeholder="Selecione o produto" autocomplete="off" onfocus="this.select();filtrarProd()" oninput="digitarProd()" onkeydown="if(event.key==='Enter')enterProd()">
+    <input id="prodBusca" placeholder="Selecione o produto" autocomplete="off" onfocus="this.select();filtrarProd()" oninput="digitarProd()" onkeydown="if(event.key==='Enter'){const x=document.querySelector('#prodLista div[onclick]');if(x)x.click();event.preventDefault()}">
     <input type="hidden" id="produtoSelectAtendimento">
     <div id="prodLista" class="combo-l hidden"></div>
   </div>
   <input id="qtdVenda" type="number" min="1" placeholder="Quantidade">
-  <button onclick="adicionarPedido()">Adicionar ao Pedido</button>
+  <button onclick="adicionarPedido()">Adicionar à Venda</button>
   <table><thead><tr><th>Produto</th><th>Qtd</th><th>Subtotal</th><th></th></tr></thead><tbody id="listaCarrinho"></tbody></table>
   <div class="totalbox"><span>Total a pagar</span><b id="total">0 Kz</b></div>
-  <button class="sec" onclick="ir('vConta')">Ir para Pedir Conta →</button>
+  <button class="sec" onclick="ir('vConta')">Ir para Finalizar Venda →</button>
 </section>
 
 <section class="view hidden" id="vConta">
-  <div class="sh"><h2>Pedir Conta</h2><button class="back" onclick="ir('vMenu')">← Voltar</button></div>
-  <select id="mesaSelect2" class="mesaSel" onchange="selecionarMesa(this.value)"><option value="">Selecione a Mesa</option></select>
+  <div class="sh"><h2>Finalizar Venda</h2><button class="back" onclick="ir('vMenu')">← Voltar</button></div>
+  <select id="mesaSelect2" class="mesaSel" onchange="selecionarMesa(this.value)"><option value="">Selecione a Venda</option></select>
   <table><thead><tr><th>Produto</th><th>Qtd</th><th>Subtotal</th></tr></thead><tbody id="listaConta"></tbody></table>
   <div class="totalbox"><span>Total a pagar</span><b id="totalConta">0 Kz</b></div>
   <select id="pagamento" onchange="aoMudarPagamento()">
@@ -285,14 +279,14 @@ section table{font-size:13px}
   </div>
   <input id="recebido" type="number" min="0" placeholder="Valor recebido (dinheiro)">
   <div class="troco"><span>Troco</span><b id="troco">0 Kz</b></div>
-  <button onclick="pedirConta()"><svg class='ic'><use href='#i-receipt'/></svg>Pedir Conta e Imprimir Fatura</button>
+  <button onclick="pedirConta()"><svg class='ic'><use href='#i-receipt'/></svg>Finalizar e Imprimir Fatura</button>
 </section>
 
 <section class="view hidden" id="vHist">
-  <div class="sh"><h2>Histórico de Pedidos</h2><button class="back" onclick="ir('vMenu')">← Voltar</button></div>
+  <div class="sh"><h2>Histórico de Vendas</h2><button class="back" onclick="ir('vMenu')">← Voltar</button></div>
   <h3 class="sub">Aberturas de caixa</h3>
   <ul id="abertUl"></ul>
-  <h3 class="sub">Pedidos pagos</h3>
+  <h3 class="sub">Vendas pagas</h3>
   <ul id="historicoUl"></ul>
 </section>
 
@@ -320,7 +314,16 @@ const pad=n=>String(n).padStart(4,"0");
 const nz=t=>String(t).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 const porNome=(a,b)=>a.n.localeCompare(b.n,"pt",{sensitivity:"base"});
 const lim=p=>{const L=(typeof cfg!=="undefined"&&cfg&&cfg.limites)||{};const r=p.reserva!=null?p.reserva:(L.reserva!=null?L.reserva:5);const a=p.aviso!=null?p.aviso:(L.aviso!=null?L.aviso:20);return {a:Math.max(a,r),r}};
-const emReserva=p=>p.categoria==="Bebida"&&p.e<=lim(p).r&&!p.liberado;
+const ctl=p=>p.e!=null;
+const movReg=(p,tp,q,d,r,v)=>{cfg.mov.push({t:Date.now(),id:p.id,n:p.n,tp,q,d,r:r||"",v:v||0})};
+function baseMov(c){
+  let ch=false;const cart={};
+  try{const o=rd("bar_op",null)||rd("bar",{});Object.values(o.mesas||{}).forEach(l=>l.forEach(i=>{cart[i.id]=(cart[i.id]||0)+i.q}))}catch(e){}
+  const tem=new Set(c.mov.map(m=>m.id));
+  c.produtos.forEach(p=>{if(ctl(p)&&!tem.has(p.id)){const q=p.e+(cart[p.id]||0);c.mov.push({t:Date.now(),id:p.id,n:p.n,tp:"inicial",q,d:q,r:"Saldo ao ativar o registo",v:0});ch=true}});
+  if(ch)wr("bar_cfg",c);
+}
+const emReserva=p=>ctl(p)&&p.e<=lim(p).r&&!p.liberado;
 const vendavel=p=>p.liberado?p.e:Math.max(0,p.e-lim(p).r);
 const rd=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
 const wr=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
@@ -329,6 +332,8 @@ function loadCfg(){
   if(!c){const o=rd("bar",{});c={produtos:o.produtos||rd("produtos",[]),emp:o.emp||{}}}
   c.produtos=c.produtos||[];c.operadores=c.operadores||[];c.emp=c.emp||{};c.baixas=c.baixas||[];
   c.produtos.forEach((p,i)=>{if(!p.id)p.id=Date.now()+i});
+  const MC={Bebida:"Bebidas",Comida:"Mercearia",Petisco:"Snacks e Doces"};c.produtos.forEach(p=>{if(MC[p.categoria])p.categoria=MC[p.categoria];if(p.e==null)p.e=0});
+  c.mov=c.mov||[];c.conf=c.conf||[];baseMov(c);
   return c;
 }
 function loadOp(){
@@ -392,8 +397,8 @@ function imprimirAbertura(a,g){
     <div class="f-info"><div><b>Data:</b> ${esc(a.data)}</div><div><b>Turno:</b> ${esc(a.turno)}</div><div><b>Operador:</b> ${esc(a.operador.nome)}</div></div>
     <div class="f-cards">
       <div class="f-card"><small>Fundo de caixa</small><b>${fmt(a.fundo)}</b></div>
-      <div class="f-card"><small>Produtos no cardápio</small><b>${a.stock.length}</b></div>
-      <div class="f-card"><small>Unidades de bebida em stock</small><b>${un}</b></div>
+      <div class="f-card"><small>Produtos registados</small><b>${a.stock.length}</b></div>
+      <div class="f-card"><small>Unidades em stock</small><b>${un}</b></div>
     </div>
     <div class="f-h3">Stock existente na abertura</div>
     <table><thead><tr><th>Produto</th><th>Categoria</th><th class="r">Preço</th><th class="r">Stock inicial</th></tr></thead><tbody>${linhas}</tbody></table>
@@ -410,10 +415,10 @@ function selecionarMesa(v){
 }
 function atualizarKpis(){
   const tot=op.historico.reduce((t,v)=>t+v.total,0),oc=Object.values(op.mesas).filter(c=>c.length>0).length;
-  $("kpis").innerHTML=`<div class="kpi"><svg class='ic'><use href='#i-receipt'/></svg><div><small>Faturado</small><b>${fmt(tot)}</b></div></div><div class="kpi"><svg class='ic'><use href='#i-cart'/></svg><div><small>Vendas</small><b>${op.historico.length}</b></div></div><div class="kpi"><svg class='ic'><use href='#i-box'/></svg><div><small>Mesas ocupadas</small><b>${oc}/${MESAS}</b></div></div>`;
+  $("kpis").innerHTML=`<div class="kpi"><svg class='ic'><use href='#i-receipt'/></svg><div><small>Faturado</small><b>${fmt(tot)}</b></div></div><div class="kpi"><svg class='ic'><use href='#i-cart'/></svg><div><small>Vendas</small><b>${op.historico.length}</b></div></div><div class="kpi"><svg class='ic'><use href='#i-box'/></svg><div><small>Vendas em curso</small><b>${oc}/${MESAS}</b></div></div>`;
 }
 function atualizarAvisoStock(){
-  const beb=cfg.produtos.filter(p=>p.categoria==="Bebida"&&p.e<=lim(p).a).sort(porNome);
+  const beb=cfg.produtos.filter(p=>ctl(p)&&p.e<=lim(p).a).sort(porNome);
   const blq=beb.filter(emReserva),lib=beb.filter(p=>p.e<=lim(p).r&&p.liberado),bx=beb.filter(p=>p.e>lim(p).r);
   const ln=a=>a.map(p=>`${esc(p.n)} (${p.e})`).join(", ");
   const h=(blq.length?`<div class="avs r"><svg class='ic'><use href='#i-block'/></svg>Reserva – venda bloqueada: ${ln(blq)}</div>`:"")+(lib.length?`<div class="avs w"><svg class='ic'><use href='#i-unlock'/></svg>Reserva liberada pelo gestor: ${ln(lib)}</div>`:"")+(bx.length?`<div class="avs w"><svg class='ic'><use href='#i-alert'/></svg>Stock baixo: ${ln(bx)}</div>`:"");
@@ -431,14 +436,9 @@ function atualizarProdutosAtendimento(){
 function filtrarProd(){
   const cat=$("categoriaAtendimento").value,box=$("prodLista");
   const q=$("produtoSelectAtendimento").value?"":nz($("prodBusca").value.trim());
-  const l=cfg.produtos.filter(p=>(!cat||p.categoria===cat)&&(!q||nz(p.n).includes(q)||String(p.codigo||"").toLowerCase().includes(q))).sort(porNome);
-  box.innerHTML=l.map(p=>`<div onclick="escolherProd(${p.id})"><b>${esc(p.n)}</b>${p.categoria==="Bebida"?` <small>(Estoque: ${p.e})</small>${emReserva(p)?` <small style="color:#b42318">– reserva</small>`:""}`:""}${cat?"":` <small>– ${p.categoria}</small>`}</div>`).join("")||`<div style="color:#6b7280;cursor:default">Nenhum produto encontrado</div>`;
+  const l=cfg.produtos.filter(p=>(!cat||p.categoria===cat)&&(!q||nz(p.n).includes(q)||String(p.cb||"").includes(q))).sort(porNome);
+  box.innerHTML=l.map(p=>`<div onclick="escolherProd(${p.id})"><b>${esc(p.n)}</b>${ctl(p)?` <small>(Stock: ${p.e})</small>${emReserva(p)?` <small style="color:#b42318">– reserva</small>`:""}`:""}${cat?"":` <small>– ${p.categoria}</small>`}</div>`).join("")||`<div style="color:#6b7280;cursor:default">Nenhum produto encontrado</div>`;
   box.classList.remove("hidden");
-}
-function enterProd(){
-  const v=$("prodBusca").value.trim();
-  const p=cfg.produtos.find(x=>x.codigo&&x.codigo===v);
-  if(p){escolherProd(p.id);$("qtdVenda").focus()}
 }
 function digitarProd(){$("produtoSelectAtendimento").value="";filtrarProd()}
 function escolherProd(id){
@@ -452,12 +452,12 @@ document.addEventListener("click",e=>{if(!e.target.closest(".combo"))$("prodList
 function adicionarPedido(){
   sync();
   if(!op.caixa){alert("Abra o caixa primeiro");return}
-  if(!mesaAtual){alert("Selecione a mesa");return}
+  if(!mesaAtual){alert("Selecione a venda");return}
   const prod=cfg.produtos.find(p=>p.id===Number($("produtoSelectAtendimento").value));
   const q=parseInt($("qtdVenda").value);
   let aviso="";
   if(!prod||isNaN(q)||q<=0){alert("Selecione produto e quantidade válida");return}
-  if(prod.categoria==="Bebida"){
+  if(ctl(prod)){
     const max=vendavel(prod);
     if(q>max){
       alert(max<=0?`"${prod.n}" está na reserva (${prod.e} un.). Não é possível vender sem reabastecer ou sem permissão do gestor de stock.`:`Só pode vender mais ${max} un. de "${prod.n}". As últimas ${lim(prod).r} unidades são reserva: reabasteça ou peça permissão ao gestor de stock.`);
@@ -479,12 +479,12 @@ function atualizarCarrinho(){
   $("listaCarrinho").innerHTML=c.map((i,x)=>`<tr><td>${esc(i.n)}</td><td>${i.q}</td><td>${fmt(i.p*i.q)}</td><td><button onclick="removerItem(${x})">X</button></td></tr>`).join("");
   $("total").innerText=fmt(mesaAtual?totalMesa():0);
   calcularTroco();
-  $("listaConta").innerHTML=c.map(i=>`<tr><td>${esc(i.n)}</td><td>${i.q}</td><td>${fmt(i.p*i.q)}</td></tr>`).join("")||`<tr><td colspan="3">Selecione uma mesa com pedidos.</td></tr>`;
+  $("listaConta").innerHTML=c.map(i=>`<tr><td>${esc(i.n)}</td><td>${i.q}</td><td>${fmt(i.p*i.q)}</td></tr>`).join("")||`<tr><td colspan="3">Selecione uma venda com artigos.</td></tr>`;
   $("totalConta").innerText=fmt(mesaAtual?totalMesa():0);
   for(let i=1;i<=MESAS;i++){
     const oc=op.mesas[i]&&op.mesas[i].length>0;
     document.querySelectorAll(`.mesaSel option[value="${i}"]`).forEach(o=>{
-      o.style.backgroundColor=oc?"#fff3cd":"#d4edda";o.textContent=`Mesa ${i}${oc?" (ocupada)":""}`;
+      o.style.backgroundColor=oc?"#fff3cd":"#d4edda";o.textContent=`Venda ${i}${oc?" (em curso)":""}`;
     });
   }
   document.querySelectorAll(".mesaSel").forEach(x=>x.value=mesaAtual||"");
@@ -492,7 +492,7 @@ function atualizarCarrinho(){
 function removerItem(x){
   sync();if(!mesaAtual)return;
   const it=op.mesas[mesaAtual][x];if(!it)return;
-  const p=cfg.produtos.find(p=>p.id===it.id&&p.categoria==="Bebida");
+  const p=cfg.produtos.find(p=>p.id===it.id&&ctl(p));
   if(p){p.e+=it.q;saveCfg()}
   op.mesas[mesaAtual].splice(x,1);saveOp();render();
 }
@@ -515,9 +515,9 @@ function atualizarTransf(){
 function pedirConta(){
   sync();
   if(!op.caixa){alert("Abra o caixa primeiro");return}
-  if(!mesaAtual){alert("Selecione a mesa");return}
+  if(!mesaAtual){alert("Selecione a venda");return}
   const c=op.mesas[mesaAtual]||[];
-  if(!c.length){alert("Mesa vazia!");return}
+  if(!c.length){alert("Carrinho vazio!");return}
   const pag=$("pagamento").value;
   if(!pag){alert("Selecione forma de pagamento");return}
   let transf=null;
@@ -535,6 +535,7 @@ function pedirConta(){
   }
   const v={fatura:op.numeroFatura++,mesa:mesaAtual,data:new Date().toLocaleString("pt-PT"),itens:c.map(i=>({...i})),total:t,pagamento:pag,recebido:rec,troco:tr,transf,operador:op.caixa.operador.nome,turno:op.caixa.turno};
   op.historico.push(v);op.mesas[mesaAtual]=[];saveOp();
+  c.forEach(i=>{const p=cfg.produtos.find(x=>x.id===i.id);if(p&&ctl(p))movReg(p,"venda",i.q,-i.q,"Fatura "+pad(v.fatura),i.p*i.q)});saveCfg();
   $("pagamento").value="";$("recebido").value="";aoMudarPagamento();
   render();imprimirFatura(v,true);
 }
@@ -542,7 +543,7 @@ function pedirConta(){
 // ---- Histórico ----
 function listarHistorico(){
   $("abertUl").innerHTML=op.aberturas.slice(-20).reverse().map(a=>`<li><b>Abertura nº A-${pad(a.n)}</b> – ${esc(a.turno)}<br>${esc(a.data)}<br>Operador: ${esc(a.operador.nome)} | Fundo: ${fmt(a.fundo)}<br><button onclick="reimprimirAbertura(${a.n})"><svg class='ic'><use href='#i-print'/></svg>Imprimir / PDF</button></li>`).join("")||"<li>Sem aberturas.</li>";
-  $("historicoUl").innerHTML=op.historico.map(v=>`<li><b>Fatura nº ${pad(v.fatura)}</b> - Mesa ${v.mesa}<br>${esc(v.data)}<br>Total: ${fmt(v.total)}<br>${v.pagamento==="Dinheiro"?"Recebido: "+fmt(v.recebido)+" | Troco: "+fmt(v.troco):"Pagamento: "+esc(v.pagamento)+(v.transf?" ("+esc(v.transf.tipo)+": "+esc(v.transf.valor)+")":"")}<br><button onclick="reimprimir(${v.fatura})"><svg class='ic'><use href='#i-print'/></svg>Imprimir / PDF</button></li>`).join("");
+  $("historicoUl").innerHTML=op.historico.map(v=>`<li><b>Fatura nº ${pad(v.fatura)}</b> - Venda ${v.mesa}<br>${esc(v.data)}<br>Total: ${fmt(v.total)}<br>${v.pagamento==="Dinheiro"?"Recebido: "+fmt(v.recebido)+" | Troco: "+fmt(v.troco):"Pagamento: "+esc(v.pagamento)+(v.transf?" ("+esc(v.transf.tipo)+": "+esc(v.transf.valor)+")":"")}<br><button onclick="reimprimir(${v.fatura})"><svg class='ic'><use href='#i-print'/></svg>Imprimir / PDF</button></li>`).join("");
 }
 function reimprimir(n){const v=op.historico.find(h=>h.fatura===n);if(v)imprimirFatura(v)}
 function reimprimirAbertura(n){const a=op.aberturas.find(h=>h.n===n);if(a)imprimirAbertura(a)}
@@ -559,7 +560,7 @@ async function imprimirFatura(v,g) {
       <div class="f-tit"><h2>FATURA</h2><p><b>Nº ${String(v.fatura).padStart(4, "0")}</b></p></div>
     </div>
     <div class="f-info">
-      <div><b>Mesa:</b> ${esc(v.mesa)}</div>
+      <div><b>Venda:</b> ${esc(v.mesa)}</div>
       ${v.operador ? `<div><b>Operador:</b> ${esc(v.operador)}</div>` : ""}
       <div><b>Data:</b> ${esc(v.data)}</div>
       <div><b>Pagamento:</b> ${esc(v.pagamento)}${v.transf ? ` (${esc(v.transf.tipo)}: ${esc(v.transf.valor)})` : ""}</div>
@@ -646,8 +647,8 @@ async function guardarDoc(nome){
 function fecharCaixa(){
   sync();
   if(!op.caixa){alert("O caixa não está aberto.");return}
-  if(Object.values(op.mesas).some(c=>c.length>0)){alert("Há mesas com pedidos em aberto. Feche as contas antes.");return}
-  if(!confirm("Fechar o caixa? O histórico de pedidos do turno será apagado após o relatório."))return;
+  if(Object.values(op.mesas).some(c=>c.length>0)){alert("Há vendas em curso. Finalize-as antes de fechar o caixa.");return}
+  if(!confirm("Fechar o caixa? O histórico de vendas do turno será apagado após o relatório."))return;
   const atual={};cfg.produtos.forEach(p=>{if(p.e!==null&&p.e!==undefined)atual[p.id]=p.e});
   const r={emitido:new Date().toLocaleString("pt-PT"),vendas:op.historico.map(v=>({...v})),abertura:op.caixa,atual,removidas:op.removidas};
   op.ultimoFecho=r;op.historico=[];op.removidas=[];op.caixa=null;op.mesas={};saveOp();
@@ -671,7 +672,7 @@ function imprimirFecho(r,g){
   const lStock=A.stock.filter(p=>p.e!==null).map(p=>{
     const vq=vend[p.id]||0,esp=p.e-vq,at=r.atual[p.id],dif=at===undefined?"—":at-esp;
     return `<tr><td>${esc(p.n)}</td><td class="r">${p.e}</td><td class="r">${vq}</td><td class="r">${esp}</td><td class="r">${at===undefined?"—":at}</td><td class="r"><b>${dif>0?"+"+dif:dif}</b></td></tr>`;
-  }).join("")||`<tr><td colspan="6">Sem bebidas com controlo de stock.</td></tr>`;
+  }).join("")||`<tr><td colspan="6">Sem produtos com controlo de stock.</td></tr>`;
   const din=pag["Dinheiro"]?pag["Dinheiro"].t:0;
   imprimir(cabecalho("FECHO DE CAIXA",`Emitido em ${esc(r.emitido)}`)+`
     <div class="f-info"><div><b>Operador:</b> ${esc(A.operador.nome)}</div><div><b>Turno:</b> ${esc(A.turno)}</div><div><b>Abertura:</b> A-${pad(A.n)} (${esc(A.data)})</div></div>
@@ -683,13 +684,13 @@ function imprimirFecho(r,g){
     <div class="f-h3">Resumo por forma de pagamento</div>
     <table><thead><tr><th>Forma</th><th class="r">Vendas</th><th class="r">Valor</th><th class="r">%</th></tr></thead><tbody>${lPag}<tr class="f-sub"><td>Total</td><td class="r">${V.length}</td><td class="r">${fmt(total)}</td><td class="r"></td></tr></tbody></table>
     <div class="f-h3">Comparação de stock (abertura × fecho)</div>
-    <table><thead><tr><th>Bebida</th><th class="r">Abertura</th><th class="r">Vendido</th><th class="r">Esperado</th><th class="r">Stock atual</th><th class="r">Diferença</th></tr></thead><tbody>${lStock}</tbody></table>
+    <table><thead><tr><th>Produto</th><th class="r">Abertura</th><th class="r">Vendido</th><th class="r">Esperado</th><th class="r">Stock atual</th><th class="r">Diferença</th></tr></thead><tbody>${lStock}</tbody></table>
     <div class="f-h3">Produtos vendidos</div>
     <table><thead><tr><th>Produto</th><th class="r">Qtd</th><th class="r">Valor</th></tr></thead><tbody>${lProd}</tbody></table>
     <div class="f-h3">Detalhe das faturas</div>
-    <table><thead><tr><th>Fatura</th><th>Mesa</th><th>Data/Hora</th><th>Pagamento</th><th class="r">Total</th></tr></thead><tbody>${lVend}</tbody></table>
+    <table><thead><tr><th>Fatura</th><th>Venda</th><th>Data/Hora</th><th>Pagamento</th><th class="r">Total</th></tr></thead><tbody>${lVend}</tbody></table>
     ${rem.length?`<div class="f-h3">Faturas removidas no turno</div>
-    <table><thead><tr><th>Fatura</th><th>Mesa</th><th>Motivo</th><th>Removida em</th><th class="r">Total</th></tr></thead><tbody>${rem.map(x=>`<tr><td>${pad(x.fatura)}</td><td>${esc(x.mesa)}</td><td>${esc(x.motivo)}</td><td>${esc(x.quando)}</td><td class="r">${fmt(x.total)}</td></tr>`).join("")}</tbody></table>`:""}
+    <table><thead><tr><th>Fatura</th><th>Venda</th><th>Motivo</th><th>Removida em</th><th class="r">Total</th></tr></thead><tbody>${rem.map(x=>`<tr><td>${pad(x.fatura)}</td><td>${esc(x.mesa)}</td><td>${esc(x.motivo)}</td><td>${esc(x.quando)}</td><td class="r">${fmt(x.total)}</td></tr>`).join("")}</tbody></table>`:""}
     <div class="f-h3">Conferência de caixa</div>
     <table><tbody>
       <tr><td>Fundo de caixa na abertura</td><td class="r">${fmt(A.fundo)}</td></tr>
@@ -703,7 +704,7 @@ function imprimirFecho(r,g){
     <div class="f-by">by <b>GS Business</b> | Gaspar Sebastião</div>`,`Fecho_A-${pad(A.n)}`,g);
 }
 
-for(let i=1;i<=MESAS;i++)document.querySelectorAll(".mesaSel").forEach(x=>x.innerHTML+=`<option value="${i}">Mesa ${i}</option>`);
+for(let i=1;i<=MESAS;i++)document.querySelectorAll(".mesaSel").forEach(x=>x.innerHTML+=`<option value="${i}">Venda ${i}</option>`);
 sync();render();atualizarPastaUI();
 </script>
 <div id="licScreen" class="ov hidden" style="z-index:3000"><div class="ovcard">
@@ -850,45 +851,12 @@ window.addEventListener("storage",e=>{if(e.key===LICK)licVerificar()});
 licVerificar();setInterval(licVerificar,60000);
 const bi=document.getElementById("bkInfo");if(bi)bi.textContent=localStorage.getItem("bar_backup_data")?"Última cópia: "+localStorage.getItem("bar_backup_data"):"Ainda sem cópia de segurança.";
 if("serviceWorker" in navigator&&location.protocol.startsWith("http")){
-  const CSSU=`#updModal{position:fixed;inset:0;background:rgba(0,0,0,.82);display:flex;align-items:center;justify-content:center;z-index:4000;padding:16px;animation:updFade .3s}
-.upd-card{background:#fff;border-radius:18px;padding:22px 20px;max-width:380px;width:100%;text-align:center;border-top:5px solid #d4af37;box-shadow:0 0 40px rgba(212,175,55,.45)}
-.upd-ic{width:64px;height:64px;margin:0 auto 10px;border-radius:50%;background:linear-gradient(135deg,#f5d77a,#b8901f);display:flex;align-items:center;justify-content:center}
-.upd-ic svg{width:32px;height:32px;fill:none;stroke:#111;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;animation:updSpin 2.4s linear infinite}
-.upd-card h3{font-size:20px;color:#111;margin:4px 0 6px}.upd-card p{font-size:14px;color:#4b5563;margin:0 0 8px}
-#updNotas{list-style:none;text-align:left;margin:6px 0 10px;padding:0;font-size:13px;color:#374151}
-#updNotas li{padding:3px 0 3px 18px;position:relative}#updNotas li::before{content:"";position:absolute;left:3px;top:10px;width:7px;height:7px;border-radius:50%;background:#c9a227}
-.upd-go{width:100%;padding:14px;margin-top:8px;font-size:16px;font-weight:700;font-family:inherit;border:none;border-radius:12px;background:linear-gradient(135deg,#f5d77a,#c9a227 60%,#b8901f);color:#111;cursor:pointer;animation:updPulse 1.6s ease-in-out infinite}
-.upd-later{width:100%;padding:11px;margin-top:8px;font-size:14px;font-family:inherit;background:transparent;border:1px solid #c9a227;color:#8a6508;border-radius:12px;cursor:pointer}
-#updPill{position:fixed;right:14px;bottom:16px;z-index:3500;display:flex;align-items:center;gap:8px;padding:12px 16px;border:none;border-radius:999px;font-weight:700;font-size:14px;font-family:inherit;background:linear-gradient(135deg,#f5d77a,#c9a227);color:#111;box-shadow:0 6px 18px rgba(0,0,0,.45);animation:updPulse 1.6s infinite;cursor:pointer}
-#updPill svg{width:18px;height:18px;fill:none;stroke:#111;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
-@keyframes updPulse{0%,100%{transform:scale(1);box-shadow:0 0 0 0 rgba(212,175,55,.6)}50%{transform:scale(1.04);box-shadow:0 0 0 12px rgba(212,175,55,0)}}
-@keyframes updSpin{to{transform:rotate(360deg)}}@keyframes updFade{from{opacity:0}to{opacity:1}}
-@media (prefers-reduced-motion:reduce){.upd-go,#updPill,.upd-ic svg{animation:none}}
-@media print{#updModal,#updPill{display:none!important}}`;
-  const RF='<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-3-6.2M20 4v5h-5"/></svg>';
-  function mostrarAtualizacao(){
-    if(document.getElementById("updModal")||document.getElementById("updPill"))return;
-    if(!document.getElementById("updCss")){const s=document.createElement("style");s.id="updCss";s.textContent=CSSU;document.head.appendChild(s)}
-    const m=document.createElement("div");m.id="updModal";
-    m.innerHTML='<div class="upd-card"><div class="upd-ic">'+RF+'</div><h3>Nova versão disponível</h3><p>Há melhorias e correções prontas. Atualize agora para usar a versão mais recente.</p><ul id="updNotas"></ul><button class="upd-go" onclick="location.reload()">Atualizar agora</button><button class="upd-later" onclick="updDepois()">Mais tarde</button></div>';
-    document.body.appendChild(m);
-    if(navigator.vibrate)navigator.vibrate([90,60,90]);
-    fetch("versao.json",{cache:"no-cache"}).then(r=>r.json()).then(v=>{
-      const u=document.getElementById("updNotas");if(!u||!v)return;
-      if(v.versao)document.querySelector(".upd-card h3").textContent="Nova versão "+v.versao+" disponível";
-      (v.notas||[]).slice(0,5).forEach(n=>{const li=document.createElement("li");li.textContent=n;u.appendChild(li)});
-    }).catch(()=>{});
-  }
-  window.updDepois=()=>{
-    const m=document.getElementById("updModal");if(m)m.remove();
-    if(document.getElementById("updPill"))return;
-    const b=document.createElement("button");b.id="updPill";b.innerHTML=RF+"Atualizar";b.onclick=()=>location.reload();document.body.appendChild(b);
-  };
-  navigator.serviceWorker.addEventListener("message",e=>{if(e.data==="nova-versao")mostrarAtualizacao()});
-  let ultimaVerif=Date.now();
-  const verificar=()=>{ultimaVerif=Date.now();if(navigator.onLine)fetch(location.pathname,{cache:"no-cache"}).catch(()=>{})};
-  setInterval(()=>{if(!document.hidden)verificar()},600000);
-  document.addEventListener("visibilitychange",()=>{if(!document.hidden&&Date.now()-ultimaVerif>300000)verificar()});
+  navigator.serviceWorker.addEventListener("message",e=>{
+    if(e.data!=="nova-versao"||document.getElementById("verBar"))return;
+    const b=document.createElement("div");b.id="verBar";b.className="licbar";
+    b.innerHTML="Nova versão disponível. <a href='#' onclick='location.reload();return false' style='color:#111;text-decoration:underline'>Atualizar agora</a>";
+    document.querySelector("header").after(b);
+  });
 }
 if("serviceWorker" in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});
 })();
