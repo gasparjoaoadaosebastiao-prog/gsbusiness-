@@ -1016,7 +1016,7 @@ window.licAtivar=async()=>{
 };
 window.exportarDados=()=>{
   const d={gsb_backup:1,quando:new Date().toISOString(),dados:{}};
-  ["bar_cfg","bar_op","bar_lock"].forEach(k=>{const v=localStorage.getItem(k);if(v!==null)d.dados[k]=v});
+  ["bar_cfg","bar_op","bar_lock","gsb_sug"].forEach(k=>{const v=localStorage.getItem(k);if(v!==null)d.dados[k]=v});
   const a=document.createElement("a");
   a.href=URL.createObjectURL(new Blob([JSON.stringify(d)],{type:"application/json"}));
   a.download="GSB_copia_"+new Date().toISOString().slice(0,10)+".json";a.click();
