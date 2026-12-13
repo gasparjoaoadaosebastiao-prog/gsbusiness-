@@ -449,7 +449,7 @@ function salvarEmp(){
 function render(){
   $("listaOperadores").innerHTML=cfg.operadores.map((o,i)=>`<tr><td>${i+1}</td><td>${esc(o.nome)}</td><td><button onclick="removerOperador(${o.id})">X</button></td></tr>`).join("")||`<tr><td colspan="3">Nenhum operador registado.</td></tr>`;
   const q=nz($("buscaProd").value.trim());
-  $("listaProdutos").innerHTML=cfg.produtos.filter(p=>q?(nz(p.n).includes(q)||String(p.codigo||"").toLowerCase().includes(q)):p.categoria===abaAtual).sort(porNome).map(p=>`<tr><td>${esc(p.n)}${p.codigo?`<br><small style="color:#6b7280">${esc(p.codigo)}</small>`:""}</td><td>${fmt(p.p)}</td><td>${p.categoria}</td><td>${p.categoria==="Bebida"?p.e+(p.e<=lim(p).r?(p.liberado?` <small style="color:#166534"><svg class='ic'><use href='#i-unlock'/></svg>liberada</small>`:` <small style="color:#b42318">reserva</small>`):p.e<=lim(p).a?` <small style="color:#8a6508"><svg class='ic'><use href='#i-alert'/></svg>baixo</small>`:""):"-"}</td><td>${p.categoria==="Bebida"&&p.e<=lim(p).r?`<button class="ed" onclick="alternarReserva(${p.id})">${p.liberado?"<svg class='ic'><use href='#i-lock'/></svg>Bloquear":"<svg class='ic'><use href='#i-unlock'/></svg>Liberar"} reserva</button>`:""}<button class="ed" title="Código de barras" onclick="abrirCodigo(${p.id})"><svg class='ic'><use href='#i-barcode'/></svg></button><button class="ed" title="Renomear" onclick="renomearProduto(${p.id})"><svg class='ic'><use href='#i-pencil'/></svg></button><button title="Remover" onclick="removerProduto(${p.id})">X</button></td></tr>`).join("");
+  $("listaProdutos").innerHTML=cfg.produtos.filter(p=>q?(nz(p.n).includes(q)||String(p.codigo||"").toLowerCase().includes(q)):p.categoria===abaAtual).sort(porNome).map(p=>`<tr><td>${esc(p.n)}${p.codigo?`<br><small style="color:#6b7280">${esc(p.codigo)}</small>`:""}${vcBadge(p)}</td><td>${fmt(p.p)}</td><td>${p.categoria}</td><td>${p.categoria==="Bebida"?p.e+(p.e<=lim(p).r?(p.liberado?` <small style="color:#166534"><svg class='ic'><use href='#i-unlock'/></svg>liberada</small>`:` <small style="color:#b42318">reserva</small>`):p.e<=lim(p).a?` <small style="color:#8a6508"><svg class='ic'><use href='#i-alert'/></svg>baixo</small>`:""):"-"}</td><td>${p.categoria==="Bebida"&&p.e<=lim(p).r?`<button class="ed" onclick="alternarReserva(${p.id})">${p.liberado?"<svg class='ic'><use href='#i-lock'/></svg>Bloquear":"<svg class='ic'><use href='#i-unlock'/></svg>Liberar"} reserva</button>`:""}<button class="ed" title="Código de barras" onclick="abrirCodigo(${p.id})"><svg class='ic'><use href='#i-barcode'/></svg></button><button class="ed" title="Renomear" onclick="renomearProduto(${p.id})"><svg class='ic'><use href='#i-pencil'/></svg></button><button title="Remover" onclick="removerProduto(${p.id})">X</button></td></tr>`).join("");
   const beb=cfg.produtos.filter(p=>p.categoria==="Bebida").sort(porNome);
   $("listaLimites").innerHTML=beb.map(p=>{const L=lim(p),c=p.aviso!=null||p.reserva!=null;return `<tr><td>${esc(p.n)}</td><td>${L.a}</td><td>${L.r}</td><td><button class="ed" onclick="limitesProduto(${p.id})"><svg class='ic'><use href='#i-pencil'/></svg>${c?"Personalizado":"Geral"}</button></td></tr>`}).join("")||`<tr><td colspan="4">Sem bebidas.</td></tr>`;
   const blq=beb.filter(emReserva),bx=beb.filter(p=>p.e<=lim(p).a&&!emReserva(p));
@@ -573,7 +573,7 @@ function guardarCodigo(){
   sync();const p=cfg.produtos.find(x=>x.id===cmId);if(!p)return;
   const c=$("cmCodigo").value.trim();
   if(c&&cfg.produtos.some(x=>x.id!==cmId&&x.codigo===c)){alert("Este código já pertence a outro produto");return}
-  p.codigo=c||null;saveCfg();render();fecharCodigo();
+  const lig=vcLig(p);p.codigo=c||null;lig.forEach(i=>{i.pid=p.id;i.codigo=c||null});saveCfg();render();fecharCodigo();
 }
 const fecharCodigo=()=>$("codModal").classList.add("hidden");
 function imprimirEtiquetas(){
@@ -604,6 +604,17 @@ function vcPendRender(){
   const lig=new Set((cfg.vcItens||[]).map(i=>{const p=vcProd(i);return p?p.id:null}).filter(Boolean));
   const L=cfg.produtos.filter(p=>p.categoria!=="Comida"&&!p.vcIgnorar&&!lig.has(p.id)).sort(porNome);
   el.innerHTML=L.length?`<details class="vcd"><summary>${L.length} produto${L.length>1?"s":""} do stock sem validade registada</summary>`+L.map(p=>`<div class="vcpend"><span><b>${esc(p.n)}</b><small>${p.categoria}${p.codigo?" · "+esc(p.codigo):""}</small></span><button class="ed" onclick="vcRegDe(${p.id})">Registar validade</button><button class="ed" title="Este produto não tem validade" onclick="vcIgnorar(${p.id})">Não aplicável</button></div>`).join("")+`</details>`:"";
+  const ign=cfg.produtos.filter(p=>p.vcIgnorar).length;
+  if(ign)el.innerHTML+=`<p style="font-size:12px;color:#6b7280;margin:4px 0">${ign} produto${ign>1?"s":""} marcado${ign>1?"s":""} como não aplicável · <a style="color:#8a6508;text-decoration:underline;cursor:pointer" onclick="vcReporIgn()">repor</a></p>`;
+}
+function vcReporIgn(){sync();cfg.produtos.forEach(p=>{delete p.vcIgnorar});saveCfg();vcRender()}
+const vcLig=p=>(cfg.vcItens||[]).filter(i=>{const q=vcProd(i);return q&&q.id===p.id});
+function vcBadge(p){
+  if(!cfg.vcGrupos)return"";
+  const L=vcLig(p);if(!L.length)return"";
+  const gm=Object.fromEntries(cfg.vcGrupos.map(g=>[g.id,g]));
+  const x=L.map(it=>({it,...vcCalc(it,gm[it.grupo]||cfg.vcGrupos[0])})).sort((a,b)=>a.rest-b.rest)[0],v=VC_ST[x.st];
+  return `<br><small style="color:${v.c};font-weight:600">Validade: ${v.t} · ${x.rest>0?x.rest+" d":x.rest===0?"vence hoje":"vencido"}</small>`;
 }
 function vcRegDe(id){
   sync();const p=cfg.produtos.find(x=>x.id===id);if(!p)return;
@@ -747,7 +758,7 @@ function renomearProduto(id){
   if(!nome){alert("O nome não pode ficar vazio");return}
   if(nome===p.n)return;
   if(cfg.produtos.some(x=>x.id!==id&&x.categoria===p.categoria&&x.n.toLowerCase()===nome.toLowerCase())){alert("Já existe um produto com este nome nesta categoria");return}
-  p.n=nome;saveCfg();
+  const lig=vcLig(p);p.n=nome;lig.forEach(i=>{i.pid=p.id;i.n=nome});saveCfg();
   let mudou=false;
   Object.values(op.mesas).forEach(c=>c.forEach(i=>{if(i.id===id){i.n=nome;mudou=true}}));
   if(mudou)saveOp();
