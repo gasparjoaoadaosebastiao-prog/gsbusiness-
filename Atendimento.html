@@ -250,9 +250,7 @@ section table{font-size:13px}
   <div class="sh"><h2>Atendimento</h2><button class="back" onclick="ir('vMenu')">← Voltar</button></div>
   <div class="avisoStock"></div>
   <select id="mesaSelect" class="mesaSel" onchange="selecionarMesa(this.value)"><option value="">Selecione a Venda</option></select>
-  <select id="categoriaAtendimento" onchange="limparProd()">
-    <option value="">Todas as categorias</option><option value="Bebidas">Bebidas</option><option value="Snacks e Doces">Snacks e Doces</option><option value="Mercearia">Mercearia</option><option value="Higiene e Limpeza">Higiene e Limpeza</option><option value="Frescos e Congelados">Frescos e Congelados</option><option value="Outros">Outros</option>
-  </select>
+  <select id="categoriaAtendimento" onchange="limparProd()"></select>
   <div class="combo sbox"><svg class='ic'><use href='#i-search'/></svg>
     <input id="prodBusca" placeholder="Selecione o produto" autocomplete="off" onfocus="this.select();filtrarProd()" oninput="digitarProd()" onkeydown="if(event.key==='Enter'){const x=document.querySelector('#prodLista div[onclick]');if(x)x.click();event.preventDefault()}">
     <input type="hidden" id="produtoSelectAtendimento">
@@ -314,7 +312,8 @@ const pad=n=>String(n).padStart(4,"0");
 const nz=t=>String(t).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 const porNome=(a,b)=>a.n.localeCompare(b.n,"pt",{sensitivity:"base"});
 const lim=p=>{const L=(typeof cfg!=="undefined"&&cfg&&cfg.limites)||{};const r=p.reserva!=null?p.reserva:(L.reserva!=null?L.reserva:5);const a=p.aviso!=null?p.aviso:(L.aviso!=null?L.aviso:20);return {a:Math.max(a,r),r}};
-const ctl=p=>p.e!=null;
+const conta=p=>p.e!=null;
+const ctl=p=>conta(p)&&!p.ilim;
 const movReg=(p,tp,q,d,r,v)=>{cfg.mov.push({t:Date.now(),id:p.id,n:p.n,tp,q,d,r:r||"",v:v||0})};
 function baseMov(c){
   let ch=false;const cart={};
@@ -332,8 +331,8 @@ function loadCfg(){
   if(!c){const o=rd("bar",{});c={produtos:o.produtos||rd("produtos",[]),emp:o.emp||{}}}
   c.produtos=c.produtos||[];c.operadores=c.operadores||[];c.emp=c.emp||{};c.baixas=c.baixas||[];
   c.produtos.forEach((p,i)=>{if(!p.id)p.id=Date.now()+i});
-  const MC={Bebida:"Bebidas",Comida:"Mercearia",Petisco:"Snacks e Doces"};c.produtos.forEach(p=>{if(MC[p.categoria])p.categoria=MC[p.categoria];if(p.e==null)p.e=0});
-  c.mov=c.mov||[];c.conf=c.conf||[];baseMov(c);
+  const MC={Bebida:"Bebidas"};c.produtos.forEach(p=>{const g=(c.vcGrupos||[]).find(x=>x.id===p.vcGrupo);if(g)p.categoria=g.nome;else if(MC[p.categoria])p.categoria=MC[p.categoria]});
+  c.produtos.forEach(p=>{if(p.e==null){p.e=0;p.ilim=true}});c.mov=c.mov||[];c.conf=c.conf||[];baseMov(c);
   return c;
 }
 function loadOp(){
@@ -350,6 +349,7 @@ const LOGO_FAT="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBAUEB
 function ir(v){vista=v;render()}
 
 function render(){
+  catOpts();
   const ab=!!op.caixa;
   const alvo=ab?vista:"vAbrir";
   document.querySelectorAll(".view").forEach(s=>s.classList.toggle("hidden",s.id!==alvo));
@@ -372,7 +372,7 @@ function abrirCaixa(){
   if(isNaN(fundo)||fundo<0){alert("Informe o fundo do caixa");return}
   if(!u){alert("Escolha o utilizador");return}
   if($("aPasse").value!==u.passe){alert("Passe incorreta");$("aPasse").value="";return}
-  const a={n:op.numeroAbertura++,data:new Date().toLocaleString("pt-PT"),turno,fundo,operador:{id:u.id,nome:u.nome},
+  const a={t:Date.now(),n:op.numeroAbertura++,data:new Date().toLocaleString("pt-PT"),turno,fundo,operador:{id:u.id,nome:u.nome},
     stock:cfg.produtos.map(p=>({id:p.id,n:p.n,categoria:p.categoria,p:p.p,e:p.e===undefined?null:p.e}))};
   op.aberturas.push(a);op.caixa=a;saveOp();
   $("aPasse").value="";$("aFundo").value="";$("aTurno").value="";
@@ -391,7 +391,7 @@ async function imprimir(html,nome,g){
 }
 
 function imprimirAbertura(a,g){
-  const un=a.stock.reduce((s,p)=>s+(p.e||0),0);
+  const un=a.stock.reduce((s,p)=>s+Math.max(0,p.e||0),0);
   const linhas=a.stock.map(p=>`<tr><td>${esc(p.n)}</td><td>${p.categoria}</td><td class="r">${fmt(p.p)}</td><td class="r">${p.e===null?"—":p.e}</td></tr>`).join("")||`<tr><td colspan="4">Sem produtos registados.</td></tr>`;
   imprimir(cabecalho("ABERTURA DE CAIXA",`<b>Nº A-${pad(a.n)}</b>`)+`
     <div class="f-info"><div><b>Data:</b> ${esc(a.data)}</div><div><b>Turno:</b> ${esc(a.turno)}</div><div><b>Operador:</b> ${esc(a.operador.nome)}</div></div>
@@ -437,13 +437,20 @@ function filtrarProd(){
   const cat=$("categoriaAtendimento").value,box=$("prodLista");
   const q=$("produtoSelectAtendimento").value?"":nz($("prodBusca").value.trim());
   const l=cfg.produtos.filter(p=>(!cat||p.categoria===cat)&&(!q||nz(p.n).includes(q)||String(p.cb||"").includes(q))).sort(porNome);
-  box.innerHTML=l.map(p=>`<div onclick="escolherProd(${p.id})"><b>${esc(p.n)}</b>${ctl(p)?` <small>(Stock: ${p.e})</small>${emReserva(p)?` <small style="color:#b42318">– reserva</small>`:""}`:""}${cat?"":` <small>– ${p.categoria}</small>`}</div>`).join("")||`<div style="color:#6b7280;cursor:default">Nenhum produto encontrado</div>`;
+  box.innerHTML=l.map(p=>`<div onclick="escolherProd(${p.id})"><b>${esc(p.n)}</b>${p.ilim?` <small>(Ilimitado: ${p.e})</small>`:ctl(p)?` <small>(Stock: ${p.e})</small>${emReserva(p)?` <small style="color:#b42318">– reserva</small>`:""}`:""}${cat?"":` <small>– ${p.categoria}</small>`}</div>`).join("")||`<div style="color:#6b7280;cursor:default">Nenhum produto encontrado</div>`;
   box.classList.remove("hidden");
 }
 function digitarProd(){$("produtoSelectAtendimento").value="";filtrarProd()}
 function escolherProd(id){
   const p=cfg.produtos.find(p=>p.id===id);if(!p)return;
   $("produtoSelectAtendimento").value=id;$("prodBusca").value=p.n;$("prodLista").classList.add("hidden");
+}
+function catOpts(){
+  const el=$("categoriaAtendimento");if(!el)return;
+  const cur=el.value,G=(cfg.vcGrupos||[]).map(g=>g.nome);
+  (cfg.produtos||[]).forEach(p=>{if(p.categoria&&!G.includes(p.categoria))G.push(p.categoria)});
+  el.innerHTML='<option value="">Todos os grupos</option>'+G.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join("");
+  el.value=G.includes(cur)?cur:"";
 }
 function limparProd(){
   $("produtoSelectAtendimento").value="";$("prodBusca").value="";$("prodLista").classList.add("hidden");
@@ -457,7 +464,8 @@ function adicionarPedido(){
   const q=parseInt($("qtdVenda").value);
   let aviso="";
   if(!prod||isNaN(q)||q<=0){alert("Selecione produto e quantidade válida");return}
-  if(ctl(prod)){
+  if(prod.ilim){prod.e-=q;saveCfg()}
+  else if(ctl(prod)){
     const max=vendavel(prod);
     if(q>max){
       alert(max<=0?`"${prod.n}" está na reserva (${prod.e} un.). Não é possível vender sem reabastecer ou sem permissão do gestor de stock.`:`Só pode vender mais ${max} un. de "${prod.n}". As últimas ${lim(prod).r} unidades são reserva: reabasteça ou peça permissão ao gestor de stock.`);
@@ -492,7 +500,7 @@ function atualizarCarrinho(){
 function removerItem(x){
   sync();if(!mesaAtual)return;
   const it=op.mesas[mesaAtual][x];if(!it)return;
-  const p=cfg.produtos.find(p=>p.id===it.id&&ctl(p));
+  const p=cfg.produtos.find(p=>p.id===it.id&&conta(p));
   if(p){p.e+=it.q;saveCfg()}
   op.mesas[mesaAtual].splice(x,1);saveOp();render();
 }
@@ -535,7 +543,7 @@ function pedirConta(){
   }
   const v={fatura:op.numeroFatura++,mesa:mesaAtual,data:new Date().toLocaleString("pt-PT"),itens:c.map(i=>({...i})),total:t,pagamento:pag,recebido:rec,troco:tr,transf,operador:op.caixa.operador.nome,turno:op.caixa.turno};
   op.historico.push(v);op.mesas[mesaAtual]=[];saveOp();
-  c.forEach(i=>{const p=cfg.produtos.find(x=>x.id===i.id);if(p&&ctl(p))movReg(p,"venda",i.q,-i.q,"Fatura "+pad(v.fatura),i.p*i.q)});saveCfg();
+  c.forEach(i=>{const p=cfg.produtos.find(x=>x.id===i.id);if(p&&conta(p))movReg(p,"venda",i.q,-i.q,"Fatura "+pad(v.fatura),i.p*i.q)});saveCfg();
   $("pagamento").value="";$("recebido").value="";aoMudarPagamento();
   render();imprimirFatura(v,true);
 }
@@ -644,13 +652,24 @@ async function guardarDoc(nome){
 }
 
 // ---- Fecho de caixa ----
+function tAbertura(a){
+  if(a.t)return a.t;
+  const m=String(a.data).match(/(\d+)\/(\d+)\/(\d+)\D+(\d+):(\d+)(?::(\d+))?/);
+  return m?new Date(+m[3],m[2]-1,+m[1],+m[4],+m[5],+(m[6]||0)).getTime():Date.now();
+}
+function movTurno(a){
+  const de=tAbertura(a),M={};
+  (cfg.mov||[]).forEach(x=>{if(x.t>=de&&(x.tp==="reab"||x.tp==="baixa")){const o=M[x.id]=M[x.id]||{reab:0,baixa:0};o[x.tp]+=x.q}});
+  return M;
+}
 function fecharCaixa(){
   sync();
   if(!op.caixa){alert("O caixa não está aberto.");return}
   if(Object.values(op.mesas).some(c=>c.length>0)){alert("Há vendas em curso. Finalize-as antes de fechar o caixa.");return}
   if(!confirm("Fechar o caixa? O histórico de vendas do turno será apagado após o relatório."))return;
   const atual={};cfg.produtos.forEach(p=>{if(p.e!==null&&p.e!==undefined)atual[p.id]=p.e});
-  const r={emitido:new Date().toLocaleString("pt-PT"),vendas:op.historico.map(v=>({...v})),abertura:op.caixa,atual,removidas:op.removidas};
+  const mov=movTurno(op.caixa);
+  const r={mov,emitido:new Date().toLocaleString("pt-PT"),vendas:op.historico.map(v=>({...v})),abertura:op.caixa,atual,removidas:op.removidas};
   op.ultimoFecho=r;op.historico=[];op.removidas=[];op.caixa=null;op.mesas={};saveOp();
   mesaAtual=null;$("mesaSelect").value="";vista="vMenu";render();
   $("resumoCaixa").innerText="";
@@ -670,9 +689,9 @@ function imprimirFecho(r,g){
   const lProd=Object.entries(prods).sort((a,b)=>b[1].t-a[1].t).map(([k,o])=>`<tr><td>${esc(k)}</td><td class="r">${o.q}</td><td class="r">${fmt(o.t)}</td></tr>`).join("")||`<tr><td colspan="3">—</td></tr>`;
   const lVend=V.map(v=>`<tr><td>${pad(v.fatura)}</td><td>${esc(v.mesa)}</td><td>${esc(v.data)}</td><td>${esc(v.pagamento)}</td><td class="r">${fmt(v.total)}</td></tr>`).join("")||`<tr><td colspan="5">—</td></tr>`;
   const lStock=A.stock.filter(p=>p.e!==null).map(p=>{
-    const vq=vend[p.id]||0,esp=p.e-vq,at=r.atual[p.id],dif=at===undefined?"—":at-esp;
-    return `<tr><td>${esc(p.n)}</td><td class="r">${p.e}</td><td class="r">${vq}</td><td class="r">${esp}</td><td class="r">${at===undefined?"—":at}</td><td class="r"><b>${dif>0?"+"+dif:dif}</b></td></tr>`;
-  }).join("")||`<tr><td colspan="6">Sem produtos com controlo de stock.</td></tr>`;
+    const vq=vend[p.id]||0,mv=(r.mov||{})[p.id]||{reab:0,baixa:0},esp=p.e-vq+mv.reab-mv.baixa,at=r.atual[p.id],dif=at===undefined?"—":at-esp;
+    return `<tr><td>${esc(p.n)}</td><td class="r">${p.e}</td><td class="r">${vq}</td><td class="r">${mv.reab}</td><td class="r">${mv.baixa}</td><td class="r">${esp}</td><td class="r">${at===undefined?"—":at}</td><td class="r"><b>${dif>0?"+"+dif:dif}</b></td></tr>`;
+  }).join("")||`<tr><td colspan="8">Sem produtos com controlo de stock.</td></tr>`;
   const din=pag["Dinheiro"]?pag["Dinheiro"].t:0;
   imprimir(cabecalho("FECHO DE CAIXA",`Emitido em ${esc(r.emitido)}`)+`
     <div class="f-info"><div><b>Operador:</b> ${esc(A.operador.nome)}</div><div><b>Turno:</b> ${esc(A.turno)}</div><div><b>Abertura:</b> A-${pad(A.n)} (${esc(A.data)})</div></div>
@@ -684,7 +703,7 @@ function imprimirFecho(r,g){
     <div class="f-h3">Resumo por forma de pagamento</div>
     <table><thead><tr><th>Forma</th><th class="r">Vendas</th><th class="r">Valor</th><th class="r">%</th></tr></thead><tbody>${lPag}<tr class="f-sub"><td>Total</td><td class="r">${V.length}</td><td class="r">${fmt(total)}</td><td class="r"></td></tr></tbody></table>
     <div class="f-h3">Comparação de stock (abertura × fecho)</div>
-    <table><thead><tr><th>Produto</th><th class="r">Abertura</th><th class="r">Vendido</th><th class="r">Esperado</th><th class="r">Stock atual</th><th class="r">Diferença</th></tr></thead><tbody>${lStock}</tbody></table>
+    <table><thead><tr><th>Produto</th><th class="r">Abertura</th><th class="r">Vendido</th><th class="r">Reabast.</th><th class="r">Baixa</th><th class="r">Esperado</th><th class="r">Stock atual</th><th class="r">Diferença</th></tr></thead><tbody>${lStock}</tbody></table>
     <div class="f-h3">Produtos vendidos</div>
     <table><thead><tr><th>Produto</th><th class="r">Qtd</th><th class="r">Valor</th></tr></thead><tbody>${lProd}</tbody></table>
     <div class="f-h3">Detalhe das faturas</div>
@@ -700,7 +719,7 @@ function imprimirFecho(r,g){
       <tr><td>Diferença</td><td class="r">______________ Kz</td></tr>
     </tbody></table>
     <div class="f-assin"><div>Operador: ${esc(A.operador.nome)}</div><div>Gerência</div></div>
-    <div class="f-foot">Documento interno de controlo – não serve como fatura. Diferença positiva indica reabastecimento; negativa indica baixa de produto, perda ou ajuste durante o turno.</div>
+    <div class="f-foot">Documento interno de controlo – não serve como fatura. Esperado = abertura − vendido + reabastecido − baixa. Uma diferença indica ajuste manual, perda ou erro de contagem.</div>
     <div class="f-by">by <b>GS Business</b> | Gaspar Sebastião</div>`,`Fecho_A-${pad(A.n)}`,g);
 }
 
