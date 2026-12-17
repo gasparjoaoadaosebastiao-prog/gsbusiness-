@@ -204,6 +204,11 @@ details.vcd[open]{padding-bottom:12px}
 .vcg input,.vcg select{margin-top:2px;padding:8px}
 .vcg small{display:block;font-size:10px;color:#6b7280}
 .vcpend{display:flex;align-items:center;gap:6px;padding:8px 0;border-top:1px solid #f0e6c4;flex-wrap:wrap}.vcpend span{flex:1 1 140px;min-width:0}.vcpend small{display:block;color:#6b7280}.vcpend button{width:auto;margin:0;padding:6px 10px;font-size:12px}
+.combo{position:relative}
+.combo-l{position:absolute;left:0;right:0;top:100%;z-index:50;background:#fff;border:1px solid #d1d5db;border-radius:10px;max-height:260px;overflow:auto;box-shadow:0 8px 20px rgba(0,0,0,.18);margin-top:4px}
+.combo-l div{padding:11px 12px;border-bottom:1px solid #f0f2f1;cursor:pointer}
+.combo-l div:hover{background:#faf3dc}.combo-l small{color:#6b7280}
+.ovcard select{width:100%;padding:11px 12px;margin-top:8px;font-size:15px;font-family:inherit;color:#1f2937;background:#fff;border:1px solid #d1d5db;border-radius:10px}
 </style></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6"/></symbol>
@@ -276,6 +281,7 @@ details.vcd[open]{padding-bottom:12px}
   <input id="estoque" type="number" min="0" placeholder="Estoque (apenas bebidas)">
   <input id="codigo" inputmode="numeric" placeholder="Código de barras (opcional)" autocomplete="off">
   <div class="g2"><button class="sec" onclick="lerCodigo('codigo')"><svg class='ic'><use href='#i-camera'/></svg>Ler com a câmara</button><button class="sec" onclick="gerarCodigo('codigo')"><svg class='ic'><use href='#i-barcode'/></svg>Gerar código</button></div>
+  <select id="grupoVal" title="Grupo de caducidade"></select>
   <button onclick="cadastrarProduto()">Adicionar Produto</button>
   <p id="alertaStock" class="alert"></p>
   <div class="sbox"><svg class='ic'><use href='#i-search'/></svg><input id="buscaProd" placeholder="Buscar produto (todas as categorias)" oninput="render()"></div>
@@ -335,9 +341,10 @@ details.vcd[open]{padding-bottom:12px}
   <p style="margin:0;font-size:13px;color:#6b7280">O tempo restante atualiza-se sozinho com o relógio do telemóvel: a cada dia que passa, falta um dia a menos. Os dados ficam guardados no aparelho.</p>
   <div id="vcChips" class="vcchips"></div>
   <details class="vcd" id="vcForm"><summary id="vcSum">+ Registar produto</summary>
-    <input id="vcNome" list="vcNomes" placeholder="Nome do produto" oninput="vcNomeAuto()" autocomplete="off"><datalist id="vcNomes"></datalist>
-    <input id="vcCodigo" inputmode="numeric" placeholder="Código de barras (opcional)" autocomplete="off">
-    <button class="sec" onclick="lerCodigo('vcCodigo')"><svg class='ic'><use href='#i-camera'/></svg>Ler código com a câmara</button>
+    <div class="combo sbox" id="vcCombo"><svg class='ic'><use href='#i-search'/></svg><input id="vcNome" placeholder="Escolher produto registado" oninput="vcDigitar()" onfocus="this.select();vcPickRender()" autocomplete="off"><div id="vcPick" class="combo-l hidden"></div></div>
+    <small style="display:block;color:#6b7280;margin-top:4px">Só aparecem produtos já registados na Gestão de Stock.</small>
+    <input id="vcCodigo" readonly oninput="vcCodInput()" placeholder="Código de barras (do produto)">
+    <button class="sec" onclick="lerCodigo('vcCodigo')"><svg class='ic'><use href='#i-camera'/></svg>Ler código para escolher o produto</button>
     <select id="vcGrupo"></select>
     <input id="vcQtd" type="number" min="0" placeholder="Quantidade do lote (opcional)">
     <div class="g2"><div><small>Fabricação</small><input id="vcFab" type="date"></div><div><small>Expiração</small><input id="vcExp" type="date"></div></div>
@@ -357,6 +364,14 @@ details.vcd[open]{padding-bottom:12px}
   </details>
 </section>
 
+<div id="edModal" class="ov hidden"><div class="ovcard">
+  <h3>Editar produto</h3>
+  <input id="edNome" placeholder="Nome do produto" autocomplete="off">
+  <select id="edGrupo"></select>
+  <small style="display:block;color:#6b7280;margin-top:6px">O grupo de caducidade define as regras de validade do produto.</small>
+  <button onclick="guardarEdicao()">Guardar</button>
+  <button class="sec" onclick="fecharEdicao()">Cancelar</button>
+</div></div>
 <div id="scanModal" class="ov hidden"><div class="ovcard">
   <h3>Ler código de barras</h3>
   <video id="scanVideo" playsinline muted style="width:100%;border-radius:10px;background:#000;margin-top:6px"></video>
@@ -447,9 +462,10 @@ function salvarEmp(){
 }
 
 function render(){
+  grupoOpts();
   $("listaOperadores").innerHTML=cfg.operadores.map((o,i)=>`<tr><td>${i+1}</td><td>${esc(o.nome)}</td><td><button onclick="removerOperador(${o.id})">X</button></td></tr>`).join("")||`<tr><td colspan="3">Nenhum operador registado.</td></tr>`;
   const q=nz($("buscaProd").value.trim());
-  $("listaProdutos").innerHTML=cfg.produtos.filter(p=>q?(nz(p.n).includes(q)||String(p.codigo||"").toLowerCase().includes(q)):p.categoria===abaAtual).sort(porNome).map(p=>`<tr><td>${esc(p.n)}${p.codigo?`<br><small style="color:#6b7280">${esc(p.codigo)}</small>`:""}${vcBadge(p)}</td><td>${fmt(p.p)}</td><td>${p.categoria}</td><td>${p.categoria==="Bebida"?p.e+(p.e<=lim(p).r?(p.liberado?` <small style="color:#166534"><svg class='ic'><use href='#i-unlock'/></svg>liberada</small>`:` <small style="color:#b42318">reserva</small>`):p.e<=lim(p).a?` <small style="color:#8a6508"><svg class='ic'><use href='#i-alert'/></svg>baixo</small>`:""):"-"}</td><td>${p.categoria==="Bebida"&&p.e<=lim(p).r?`<button class="ed" onclick="alternarReserva(${p.id})">${p.liberado?"<svg class='ic'><use href='#i-lock'/></svg>Bloquear":"<svg class='ic'><use href='#i-unlock'/></svg>Liberar"} reserva</button>`:""}<button class="ed" title="Código de barras" onclick="abrirCodigo(${p.id})"><svg class='ic'><use href='#i-barcode'/></svg></button><button class="ed" title="Renomear" onclick="renomearProduto(${p.id})"><svg class='ic'><use href='#i-pencil'/></svg></button><button title="Remover" onclick="removerProduto(${p.id})">X</button></td></tr>`).join("");
+  $("listaProdutos").innerHTML=cfg.produtos.filter(p=>q?(nz(p.n).includes(q)||String(p.codigo||"").toLowerCase().includes(q)):p.categoria===abaAtual).sort(porNome).map(p=>`<tr><td>${esc(p.n)}${p.codigo?`<br><small style="color:#6b7280">${esc(p.codigo)}</small>`:""}${p.vcGrupo&&grupoNome(p)?`<br><small style="color:#8a6508">Grupo: ${esc(grupoNome(p))}</small>`:""}${vcBadge(p)}</td><td>${fmt(p.p)}</td><td>${p.categoria}</td><td>${p.categoria==="Bebida"?p.e+(p.e<=lim(p).r?(p.liberado?` <small style="color:#166534"><svg class='ic'><use href='#i-unlock'/></svg>liberada</small>`:` <small style="color:#b42318">reserva</small>`):p.e<=lim(p).a?` <small style="color:#8a6508"><svg class='ic'><use href='#i-alert'/></svg>baixo</small>`:""):"-"}</td><td>${p.categoria==="Bebida"&&p.e<=lim(p).r?`<button class="ed" onclick="alternarReserva(${p.id})">${p.liberado?"<svg class='ic'><use href='#i-lock'/></svg>Bloquear":"<svg class='ic'><use href='#i-unlock'/></svg>Liberar"} reserva</button>`:""}<button class="ed" title="Código de barras" onclick="abrirCodigo(${p.id})"><svg class='ic'><use href='#i-barcode'/></svg></button><button class="ed" title="Renomear" onclick="renomearProduto(${p.id})"><svg class='ic'><use href='#i-pencil'/></svg></button><button title="Remover" onclick="removerProduto(${p.id})">X</button></td></tr>`).join("");
   const beb=cfg.produtos.filter(p=>p.categoria==="Bebida").sort(porNome);
   $("listaLimites").innerHTML=beb.map(p=>{const L=lim(p),c=p.aviso!=null||p.reserva!=null;return `<tr><td>${esc(p.n)}</td><td>${L.a}</td><td>${L.r}</td><td><button class="ed" onclick="limitesProduto(${p.id})"><svg class='ic'><use href='#i-pencil'/></svg>${c?"Personalizado":"Geral"}</button></td></tr>`}).join("")||`<tr><td colspan="4">Sem bebidas.</td></tr>`;
   const blq=beb.filter(emReserva),bx=beb.filter(p=>p.e<=lim(p).a&&!emReserva(p));
@@ -490,7 +506,7 @@ function mudarAba(aba,el){
   document.querySelectorAll(".tab").forEach(t=>t.classList.remove("active"));
   el.classList.add("active");
   $("estoque").classList.toggle("hidden",aba!=="Bebida");
-  render();
+  $("grupoVal").value="";render();grupoDefault();
 }
 function cadastrarProduto(){
   sync();
@@ -501,8 +517,8 @@ function cadastrarProduto(){
   if(cfg.produtos.some(p=>p.n.toLowerCase()===nome.toLowerCase()&&p.categoria===categoria)){alert("Este produto já existe nesta categoria");return}
   const codigo=$("codigo").value.trim();
   if(codigo&&cfg.produtos.some(p=>p.codigo===codigo)){alert("Este código já pertence a outro produto");return}
-  cfg.produtos.push({id:Date.now(),n:nome,p:preco,categoria,e:est,codigo:codigo||null});saveCfg();
-  $("nome").value="";$("preco").value="";$("estoque").value="";$("codigo").value="";render();
+  cfg.produtos.push({id:Date.now(),n:nome,p:preco,categoria,e:est,codigo:codigo||null,vcGrupo:Number($("grupoVal").value)||null});saveCfg();
+  $("nome").value="";$("preco").value="";$("estoque").value="";$("codigo").value="";$("grupoVal").value="";render();grupoDefault();
 }
 
 // ---- Código de barras ----
@@ -602,7 +618,7 @@ function vcProd(it){const P=cfg.produtos||[];return P.find(p=>p.id===it.pid)||P.
 function vcPendRender(){
   const el=$("vcPend");if(!el)return;
   const lig=new Set((cfg.vcItens||[]).map(i=>{const p=vcProd(i);return p?p.id:null}).filter(Boolean));
-  const L=cfg.produtos.filter(p=>p.categoria!=="Comida"&&!p.vcIgnorar&&!lig.has(p.id)).sort(porNome);
+  const L=cfg.produtos.filter(p=>(p.vcGrupo||p.categoria!=="Comida")&&!p.vcIgnorar&&!lig.has(p.id)).sort(porNome);
   el.innerHTML=L.length?`<details class="vcd"><summary>${L.length} produto${L.length>1?"s":""} do stock sem validade registada</summary>`+L.map(p=>`<div class="vcpend"><span><b>${esc(p.n)}</b><small>${p.categoria}${p.codigo?" · "+esc(p.codigo):""}</small></span><button class="ed" onclick="vcRegDe(${p.id})">Registar validade</button><button class="ed" title="Este produto não tem validade" onclick="vcIgnorar(${p.id})">Não aplicável</button></div>`).join("")+`</details>`:"";
   const ign=cfg.produtos.filter(p=>p.vcIgnorar).length;
   if(ign)el.innerHTML+=`<p style="font-size:12px;color:#6b7280;margin:4px 0">${ign} produto${ign>1?"s":""} marcado${ign>1?"s":""} como não aplicável · <a style="color:#8a6508;text-decoration:underline;cursor:pointer" onclick="vcReporIgn()">repor</a></p>`;
@@ -617,9 +633,7 @@ function vcBadge(p){
   return `<br><small style="color:${v.c};font-weight:600">Validade: ${v.t} · ${x.rest>0?x.rest+" d":x.rest===0?"vence hoje":"vencido"}</small>`;
 }
 function vcRegDe(id){
-  sync();const p=cfg.produtos.find(x=>x.id===id);if(!p)return;
-  vcInit();vcCancelar();$("vcNome").value=p.n;$("vcCodigo").value=p.codigo||"";
-  const gb=p.categoria==="Bebida"?cfg.vcGrupos.find(g=>g.nome==="Bebidas"):null;if(gb)$("vcGrupo").value=gb.id;
+  sync();vcInit();vcCancelar();vcEscolher(id);
   $("vcForm").open=true;$("vcForm").scrollIntoView({behavior:"smooth",block:"start"});
 }
 function vcIgnorar(id){sync();const p=cfg.produtos.find(x=>x.id===id);if(!p)return;p.vcIgnorar=true;saveCfg();vcRender()}
@@ -633,15 +647,23 @@ function vcTxt(d){
   if(d>0)return `<b>${d} dia${d>1?"s":""}</b>`+(d>=60?`<br><small>≈ ${Math.round(d/30)} meses</small>`:"");
   return d===0?"<b>Vence hoje</b>":`<b>Vencido há ${-d} dia${-d>1?"s":""}</b>`;
 }
+function grupoNome(p){const g=(cfg.vcGrupos||[]).find(x=>x.id===p.vcGrupo);return g?g.nome:""}
+function grupoOpts(){
+  vcInit();
+  const G=cfg.vcGrupos||[];
+  const opt=t=>`<option value="">${t}</option>`+G.map(g=>`<option value="${g.id}">${esc(g.nome)}</option>`).join("");
+  [["grupoVal","Grupo de caducidade (opcional)"],["edGrupo","Sem grupo de caducidade"],["vcGrupo","Escolha o grupo"]].forEach(([id,t])=>{const el=$(id);if(!el)return;const cur=el.value;el.innerHTML=opt(t);el.value=cur});
+}
+function grupoDefault(){
+  const gb=(cfg.vcGrupos||[]).find(g=>g.nome==="Bebidas");
+  $("grupoVal").value=(abaAtual==="Bebida"&&gb)?gb.id:"";
+}
 function vcRender(){
   if(!$("vcLista"))return;
   vcInit();vcPendRender();
   const G=cfg.vcGrupos,gm=Object.fromEntries(G.map(g=>[g.id,g]));
-  const sg=$("vcGrupo"),cur=sg.value;
-  sg.innerHTML=G.map(g=>`<option value="${g.id}">${esc(g.nome)}</option>`).join("");
-  if(cur&&gm[cur])sg.value=cur;
+  grupoOpts();
   if(vcAba!=="tudo"&&!gm[vcAba])vcAba="tudo";
-  $("vcNomes").innerHTML=cfg.produtos.map(p=>`<option value="${esc(p.n)}">`).join("");
   $("vcAbas").innerHTML=`<span class="tab ${vcAba==="tudo"?"active":""}" onclick="vcAbaIr('tudo')">Tudo</span>`+G.map(g=>`<span class="tab ${vcAba===g.id?"active":""}" onclick="vcAbaIr(${g.id})">${esc(g.nome)}</span>`).join("");
   const todos=cfg.vcItens.map(it=>{const g=gm[it.grupo]||G[0];return {it,g,...vcCalc(it,g)}});
   const cont={retirar:0,promo:0,proxima:0,bom:0,muito:0};todos.forEach(x=>cont[x.st]++);
@@ -655,32 +677,50 @@ function vcRender(){
 }
 function vcAbaIr(a){vcAba=a;vcRender()}
 function vcFiltrar(k){vcFiltro=vcFiltro===k?null:k;vcRender()}
-function vcNomeAuto(){
-  const n=$("vcNome").value.trim().toLowerCase();
-  const p=cfg.produtos.find(x=>x.n.toLowerCase()===n);
-  if(p&&p.codigo&&!$("vcCodigo").value)$("vcCodigo").value=p.codigo;
-  if(p&&p.categoria==="Bebida"){vcInit();const gb=cfg.vcGrupos.find(g=>g.nome==="Bebidas");if(gb)$("vcGrupo").value=gb.id}
+let vcPid=null;
+function vcPickRender(){
+  const q=vcPid?"":nz($("vcNome").value.trim()),box=$("vcPick");
+  const L=cfg.produtos.filter(p=>!q||nz(p.n).includes(q)||String(p.codigo||"").toLowerCase().includes(q)).sort(porNome);
+  box.innerHTML=L.map(p=>`<div onclick="vcEscolher(${p.id})"><b>${esc(p.n)}</b> <small>${p.categoria}${grupoNome(p)?" · "+esc(grupoNome(p)):""}${p.codigo?" · "+esc(p.codigo):""}</small></div>`).join("")||`<div style="color:#6b7280;cursor:default">${cfg.produtos.length?"Nenhum produto encontrado":"Ainda não há produtos. Registe-os primeiro na Gestão de Stock."}</div>`;
+  box.classList.remove("hidden");
+}
+function vcDigitar(){vcPid=null;$("vcCodigo").value="";vcPickRender()}
+function vcEscolher(id){
+  sync();vcInit();const p=cfg.produtos.find(x=>x.id===id);if(!p)return;
+  vcPid=id;$("vcNome").value=p.n;$("vcCodigo").value=p.codigo||"";
+  const gb=cfg.vcGrupos.find(g=>g.nome==="Bebidas");
+  grupoOpts();$("vcGrupo").value=p.vcGrupo||((p.categoria==="Bebida"&&gb)?gb.id:"");
+  $("vcPick").classList.add("hidden");
+}
+function vcCodInput(){
+  const c=$("vcCodigo").value.trim();if(!c)return;
+  sync();const p=cfg.produtos.find(x=>x.codigo&&x.codigo===c);
+  if(p)vcEscolher(p.id);else alert("Nenhum produto registado com este código. Registe primeiro o produto na Gestão de Stock.");
 }
 function vcGuardar(){
   sync();vcInit();
-  const n=$("vcNome").value.trim(),c=$("vcCodigo").value.trim(),g=Number($("vcGrupo").value),f=$("vcFab").value,e=$("vcExp").value;
-  if(!n){alert("Escreva o nome do produto");return}
+  const p=cfg.produtos.find(x=>x.id===vcPid),g=Number($("vcGrupo").value),f=$("vcFab").value,e=$("vcExp").value;
+  if(!p){alert("Escolha um produto da lista. Só produtos já registados na Gestão de Stock podem ter caducidade.");return}
   if(!g){alert("Escolha o grupo");return}
   if(!f||!e){alert("Preencha a data de fabricação e a de expiração");return}
   if(e<=f){alert("A data de expiração tem de ser depois da fabricação");return}
-  const pid=(vcProd({n,codigo:c})||{}).id||null,qtd=parseInt($("vcQtd").value)||null;
-  if(vcEditId){const it=cfg.vcItens.find(x=>x.id===vcEditId);if(it)Object.assign(it,{n,codigo:c||null,grupo:g,fab:f,exp:e,pid,qtd})}
-  else cfg.vcItens.push({id:Date.now(),n,codigo:c||null,grupo:g,fab:f,exp:e,pid,qtd});
-  saveCfg();vcCancelar();vcRender();
+  const qtd=parseInt($("vcQtd").value)||null;
+  p.vcGrupo=g;vcLig(p).forEach(i=>{i.grupo=g;i.pid=p.id});
+  if(vcEditId){const it=cfg.vcItens.find(x=>x.id===vcEditId);if(it)Object.assign(it,{n:p.n,codigo:p.codigo||null,grupo:g,fab:f,exp:e,pid:p.id,qtd})}
+  else cfg.vcItens.push({id:Date.now(),n:p.n,codigo:p.codigo||null,grupo:g,fab:f,exp:e,pid:p.id,qtd});
+  saveCfg();vcCancelar();render();
 }
 function vcCancelar(){
-  vcEditId=null;["vcNome","vcCodigo","vcFab","vcExp","vcQtd"].forEach(i=>$(i).value="");
+  vcEditId=null;vcPid=null;["vcNome","vcCodigo","vcFab","vcExp","vcQtd"].forEach(i=>$(i).value="");
+  $("vcNome").readOnly=false;$("vcGrupo").value="";$("vcPick").classList.add("hidden");
   $("vcBtn").textContent="Registar";$("vcCanc").classList.add("hidden");$("vcSum").textContent="+ Registar produto";
 }
 function vcEditar(id){
   sync();const it=(cfg.vcItens||[]).find(x=>x.id===id);if(!it)return;
-  vcEditId=id;$("vcNome").value=it.n;$("vcCodigo").value=it.codigo||"";$("vcGrupo").value=it.grupo;$("vcFab").value=it.fab;$("vcExp").value=it.exp;$("vcQtd").value=it.qtd||"";
-  $("vcBtn").textContent="Guardar alterações";$("vcCanc").classList.remove("hidden");$("vcSum").textContent="Editar produto";
+  const p=vcProd(it);
+  vcEditId=id;vcPid=p?p.id:null;grupoOpts();
+  $("vcNome").value=it.n;$("vcNome").readOnly=!!p;$("vcCodigo").value=it.codigo||"";$("vcGrupo").value=it.grupo;$("vcFab").value=it.fab;$("vcExp").value=it.exp;$("vcQtd").value=it.qtd||"";
+  $("vcBtn").textContent="Guardar alterações";$("vcCanc").classList.remove("hidden");$("vcSum").textContent="Editar lote";
   $("vcForm").open=true;$("vcForm").scrollIntoView({behavior:"smooth",block:"start"});
 }
 function vcRemover(id){
@@ -713,11 +753,13 @@ function vcGrpNovo(){
 }
 function vcGrpRemover(id){
   sync();const g=cfg.vcGrupos.find(x=>x.id===id);if(!g)return;
-  if(cfg.vcItens.some(i=>i.grupo===id)){alert("Este grupo tem produtos registados. Mude-os de grupo ou remova-os primeiro.");return}
+  if(cfg.vcItens.some(i=>i.grupo===id)||cfg.produtos.some(p=>p.vcGrupo===id)){alert("Este grupo tem produtos registados. Mude-os de grupo ou remova-os primeiro.");return}
   if(cfg.vcGrupos.length<=1){alert("Tem de existir pelo menos um grupo.");return}
   if(!confirm(`Remover o grupo “${g.nome}”?`))return;
   cfg.vcGrupos=cfg.vcGrupos.filter(x=>x.id!==id);saveCfg();vcGrpDesenhar();vcRender();
 }
+document.addEventListener("click",e=>{if(!e.target.closest("#vcCombo")){const b=$("vcPick");if(b)b.classList.add("hidden")}});
+$("vcForm").addEventListener("toggle",()=>{if($("vcForm").open&&!vcEditId&&!vcPid){sync();vcPickRender()}});
 setInterval(()=>{const h=vcHoje().getTime();if(h!==vcUlt){vcUlt=h;vcRender()}},60000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden){const h=vcHoje().getTime();if(h!==vcUlt){vcUlt=h;vcRender()}}});
 function guardarLimites(){
@@ -749,24 +791,30 @@ function alternarReserva(id){
   }else p.liberado=false;
   saveCfg();render();
 }
+let edId=null;
 function renomearProduto(id){
-  sync();
-  const p=cfg.produtos.find(p=>p.id===id);if(!p)return;
-  const novo=prompt(`Novo nome para "${p.n}":`,p.n);
-  if(novo===null)return;
-  const nome=novo.trim();
+  sync();const p=cfg.produtos.find(x=>x.id===id);if(!p)return;
+  edId=id;grupoOpts();$("edNome").value=p.n;$("edGrupo").value=p.vcGrupo||"";$("edModal").classList.remove("hidden");
+}
+const fecharEdicao=()=>$("edModal").classList.add("hidden");
+function guardarEdicao(){
+  sync();const p=cfg.produtos.find(x=>x.id===edId);if(!p)return;
+  const nome=$("edNome").value.trim(),g=Number($("edGrupo").value)||null;
   if(!nome){alert("O nome não pode ficar vazio");return}
-  if(nome===p.n)return;
-  if(cfg.produtos.some(x=>x.id!==id&&x.categoria===p.categoria&&x.n.toLowerCase()===nome.toLowerCase())){alert("Já existe um produto com este nome nesta categoria");return}
-  const lig=vcLig(p);p.n=nome;lig.forEach(i=>{i.pid=p.id;i.n=nome});saveCfg();
-  let mudou=false;
-  Object.values(op.mesas).forEach(c=>c.forEach(i=>{if(i.id===id){i.n=nome;mudou=true}}));
+  if(cfg.produtos.some(x=>x.id!==p.id&&x.categoria===p.categoria&&x.n.toLowerCase()===nome.toLowerCase())){alert("Já existe um produto com este nome nesta categoria");return}
+  const lig=vcLig(p);p.n=nome;p.vcGrupo=g;
+  lig.forEach(i=>{i.pid=p.id;i.n=nome;if(g)i.grupo=g});
+  saveCfg();
+  let mudou=false;Object.values(op.mesas).forEach(c=>c.forEach(i=>{if(i.id===p.id&&i.n!==nome){i.n=nome;mudou=true}}));
   if(mudou)saveOp();
-  render();
+  fecharEdicao();render();
 }
 function removerProduto(id){
   sync();
   if(Object.values(op.mesas).some(c=>c.some(i=>i.id===id))){alert("Produto está em um pedido aberto. Feche a conta primeiro.");return}
+  const pr=cfg.produtos.find(x=>x.id===id),lig=pr?vcLig(pr):[];
+  if(lig.length&&!confirm(`“${pr.n}” tem ${lig.length} lote(s) no controlo de caducidade. Remover o produto remove também esses lotes. Continuar?`))return;
+  if(lig.length){const ids=new Set(lig.map(i=>i.id));cfg.vcItens=cfg.vcItens.filter(i=>!ids.has(i.id))}
   cfg.produtos=cfg.produtos.filter(p=>p.id!==id);saveCfg();render();
 }
 function reabastecerBebida(){
