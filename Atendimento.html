@@ -261,8 +261,11 @@ section table{font-size:13px}
     </div>
     <div class="pos-total"><small>TOTAL</small><b id="total">0 Kz</b></div>
   </div>
-  <div class="pos-linha"><span>Mesas</span><div id="posMesas" class="chips"></div></div>
-  <div class="pos-linha"><span>Em pé</span><div id="posPe" class="chips"></div></div>
+  <div class="pos-sel">
+    <button id="posBtnH" class="chip" onclick="selecionarMesa('H')">Na hora</button>
+    <button id="posBtnM" class="chip" onclick="posAbrir('M')">Mesas ▾</button>
+    <button id="posBtnP" class="chip" onclick="posAbrir('P')">Em pé ▾</button>
+  </div>
   <div class="pos-grid">
     <div class="pos-main">
       <select id="categoriaAtendimento" onchange="limparProd()"></select>
@@ -432,7 +435,7 @@ function imprimirAbertura(a,g){
 }
 
 // ---- Atendimento ----
-const rotMesa=k=>{k=String(k||"");if(/^\d+$/.test(k))return "M"+k;if(k==="H")return "Na hora";if(k[0]==="P"){const e=(op.emPe||{})[k.slice(1)];return "Em pé: "+(e?e.desc:"cliente")}return k};
+const rotMesa=k=>{k=String(k||"");if(/^\d+$/.test(k))return "Mesa "+k;if(k==="H")return "Na hora";if(k[0]==="P"){const e=(op.emPe||{})[k.slice(1)];return "Em pé: "+(e?e.desc:"cliente")}return k};
 function selecionarMesa(v){
   sync();op.emPe=op.emPe||{};
   if(v==="NP"){
@@ -454,23 +457,40 @@ function removerEmPe(){
   delete op.mesas[k];delete (op.emPe||{})[k.slice(1)];mesaAtual=null;saveOp();render();
 }
 function posChips(){
-  if(!$("posMesas"))return;
-  const oc=k=>op.mesas[k]&&op.mesas[k].length>0;
-  const ch=(k,txt,extra="")=>`<button class="chip${String(mesaAtual)===String(k)?" on":""}${oc(k)?" busy":""}${extra}" onclick="selecionarMesa('${k}')">${esc(txt)}</button>`;
-  let m=ch("H","Na hora");
-  for(let i=1;i<=MESAS;i++)m+=ch(i,"M"+i);
-  $("posMesas").innerHTML=m;
-  let p=`<button class="chip novo" onclick="selecionarMesa('NP')">＋ Novo</button>`;
-  Object.keys(op.emPe||{}).forEach(id=>{p+=ch("P"+id,op.emPe[id].desc)});
-  $("posPe").innerHTML=p;
+  if(!$("posBtnH"))return;
+  const ma=String(mesaAtual||""),num=/^\d+$/.test(ma),pe=ma[0]==="P",oc=k=>op.mesas[k]&&op.mesas[k].length>0;
+  const nM=Array.from({length:MESAS},(_,i)=>i+1).filter(oc).length,nP=Object.keys(op.emPe||{}).length;
+  $("posBtnH").className="chip"+(ma==="H"?" on":"")+(oc("H")?" busy":"");
+  $("posBtnM").className="chip"+(num?" on":"")+(nM?" busy":"");
+  $("posBtnM").textContent=num?"Mesa "+ma+" ▾":"Mesas ▾";
+  $("posBtnP").className="chip"+(pe?" on":"")+(nP?" busy":"");
+  $("posBtnP").textContent=pe?rotMesa(ma).replace("Em pé: ","Em pé · ")+" ▾":"Em pé ▾";
   $("posDoc").textContent="FS "+pad(op.numeroFatura);
   $("posOp").textContent=op.caixa?op.caixa.operador.nome:"—";
   $("posAt").textContent=mesaAtual?rotMesa(mesaAtual):"—";
 }
+function posAbrir(t){
+  sync();
+  const oc=k=>op.mesas[k]&&op.mesas[k].length>0,ma=String(mesaAtual||"");
+  let h="";
+  if(t==="M"){
+    $("posModalT").textContent="Escolha a Mesa";
+    for(let i=1;i<=MESAS;i++)h+=`<button class="chip${ma===String(i)?" on":""}${oc(i)?" busy":""}" onclick="posEscolher('${i}')">Mesa ${i}${oc(i)?"<small>em curso</small>":""}</button>`;
+    $("posModalB").className="pm-grid";
+  }else{
+    $("posModalT").textContent="Clientes em pé";
+    h=`<button class="chip novo" onclick="posEscolher('NP')">＋ Novo cliente em pé</button>`;
+    Object.keys(op.emPe||{}).forEach(id=>{const k="P"+id;h+=`<button class="chip${ma===k?" on":""}${oc(k)?" busy":""}" onclick="posEscolher('${k}')">${esc(op.emPe[id].desc)}${oc(k)?"<small>em curso</small>":""}</button>`});
+    $("posModalB").className="pm-grid lista";
+  }
+  $("posModalB").innerHTML=h;$("posModal").classList.remove("hidden");
+}
+function posFechar(){$("posModal").classList.add("hidden")}
+function posEscolher(k){posFechar();selecionarMesa(k)}
 function montarOpcoes(){
   const ocup=k=>op.mesas[k]&&op.mesas[k].length>0;
   let h='<option value="">Selecione a Venda</option><optgroup label="Vendas">';
-  for(let i=1;i<=MESAS;i++)h+=`<option value="${i}" style="background-color:${ocup(i)?"#fff3cd":"#d4edda"}">M${i}${ocup(i)?" (em curso)":""}</option>`;
+  for(let i=1;i<=MESAS;i++)h+=`<option value="${i}" style="background-color:${ocup(i)?"#fff3cd":"#d4edda"}">Mesa ${i}${ocup(i)?" (em curso)":""}</option>`;
   h+='</optgroup><optgroup label="Em pé">';
   Object.keys(op.emPe||{}).forEach(id=>{const k="P"+id;h+=`<option value="${k}" style="background-color:${ocup(k)?"#fff3cd":"#d4edda"}">${esc(op.emPe[id].desc)}${ocup(k)?" (em curso)":""}</option>`});
   h+='<option value="NP">➕ Novo cliente em pé…</option></optgroup><optgroup label="Na hora">';
@@ -614,7 +634,7 @@ function pedirConta(){
 // ---- Histórico ----
 function listarHistorico(){
   $("abertUl").innerHTML=op.aberturas.slice(-20).reverse().map(a=>`<li><b>Abertura nº A-${pad(a.n)}</b> – ${esc(a.turno)}<br>${esc(a.data)}<br>Operador: ${esc(a.operador.nome)} | Fundo: ${fundoTxt(a)}<br><button onclick="reimprimirAbertura(${a.n})"><svg class='ic'><use href='#i-print'/></svg>Imprimir / PDF</button></li>`).join("")||"<li>Sem aberturas.</li>";
-  $("historicoUl").innerHTML=op.historico.map(v=>`<li><b>Fatura nº ${pad(v.fatura)}</b> - ${/^\d+$/.test(String(v.mesa))?"M"+v.mesa:esc(v.mesa)}<br>${esc(v.data)}<br>Total: ${fmt(v.total)}<br>${v.pagamento==="Dinheiro"?"Recebido: "+fmt(v.recebido)+" | Troco: "+fmt(v.troco):"Pagamento: "+esc(v.pagamento)+(v.transf?" ("+esc(v.transf.tipo)+": "+esc(v.transf.valor)+")":"")}<br><button onclick="reimprimir(${v.fatura})"><svg class='ic'><use href='#i-print'/></svg>Imprimir / PDF</button></li>`).join("");
+  $("historicoUl").innerHTML=op.historico.map(v=>`<li><b>Fatura nº ${pad(v.fatura)}</b> - ${/^\d+$/.test(String(v.mesa))?"Mesa "+v.mesa:esc(v.mesa)}<br>${esc(v.data)}<br>Total: ${fmt(v.total)}<br>${v.pagamento==="Dinheiro"?"Recebido: "+fmt(v.recebido)+" | Troco: "+fmt(v.troco):"Pagamento: "+esc(v.pagamento)+(v.transf?" ("+esc(v.transf.tipo)+": "+esc(v.transf.valor)+")":"")}<br><button onclick="reimprimir(${v.fatura})"><svg class='ic'><use href='#i-print'/></svg>Imprimir / PDF</button></li>`).join("");
 }
 function reimprimir(n){const v=op.historico.find(h=>h.fatura===n);if(v)imprimirFatura(v)}
 function reimprimirAbertura(n){const a=op.aberturas.find(h=>h.n===n);if(a)imprimirAbertura(a)}
@@ -899,6 +919,10 @@ sync();render();atualizarPastaUI();
 .ptile .ic{width:26px;height:26px;margin:0;stroke-width:1.6}.ptile.hidden{display:none!important}
 @media(min-width:720px){.pos-grid{grid-template-columns:1fr 230px}.pos-tiles{grid-template-columns:1fr 1fr;align-content:start}.pos-total b{font-size:44px}.ptile{min-height:92px}.ptile span{font-size:12px}}
 </style>
+<div id="posModal" class="ov hidden" style="z-index:2400" onclick="if(event.target===this)posFechar()"><div class="ovcard"><h3 id="posModalT"></h3><div id="posModalB" class="pm-grid"></div><button class="sec" onclick="posFechar()">Cancelar</button></div></div>
+<style>.pos-sel{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:8px}.pos-sel .chip{max-width:none;padding:11px 6px!important;font-size:14px!important;text-align:center}
+.pm-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 2px}.pm-grid.lista{grid-template-columns:1fr}.pm-grid .chip{max-width:none;padding:14px 6px!important;font-size:15px!important;color:#8a6508!important;background:#fff!important;border-color:#b8901f!important;white-space:normal}
+.pm-grid .chip.on{color:#111!important;background:linear-gradient(135deg,#e6c35c,#c9a227 55%,#b8901f)!important}.pm-grid .chip.busy{border-color:#e08a1e!important;background:#fff3cd!important}.pm-grid .chip small{display:block;font-weight:400;font-size:11px;color:#6b7280}</style>
 <div id="ctModal" class="ov hidden" style="z-index:2500"><div class="ovcard" style="max-height:92vh;overflow:auto;text-align:left"><div id="ctBox"></div></div></div>
 <style>#ctBox h3{margin:0 0 4px;text-align:center}#ctBox>p{text-align:center}.ct-h{font-weight:700;margin-top:14px;color:#1f2937;border-bottom:1px solid #e5e7eb;padding-bottom:4px}.ct-h small{font-weight:400;color:#6b7280;display:block}.ct-r{display:grid;grid-template-columns:1fr 84px 74px;gap:8px;align-items:center;margin-top:6px;font-size:14px;color:#1f2937}.ctl{display:flex;align-items:center;gap:8px}.ctl img{height:30px;max-width:64px;object-fit:contain;border-radius:3px}.ct-r input{margin-top:0!important;padding:8px!important;text-align:right}.ct-r b{text-align:right;font-size:13px}.ct-t{margin-top:8px;font-size:14px;color:#1f2937}.ct-tot{background:#faf5e1;border-radius:10px;padding:10px;margin-top:14px}</style>
 <div id="licScreen" class="ov hidden" style="z-index:3000"><div class="ovcard">
