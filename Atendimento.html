@@ -185,7 +185,8 @@ section table{font-size:13px}
 .kpi .ic{width:22px;height:22px}
 .kpi{gap:6px}
 .kpi b{font-size:13px;white-space:nowrap}
-</style></head><body>
+</style><script src="natal.js"></script>
+</head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6"/></symbol>
 <symbol id="i-print" viewBox="0 0 24 24"><path d="M6 9V3h12v6"/><rect x="4" y="9" width="16" height="8" rx="2"/><path d="M7 14h10v7H7z"/></symbol>
@@ -250,6 +251,7 @@ section table{font-size:13px}
   <div class="sh"><h2>Atendimento</h2><button class="back" onclick="ir('vMenu')">← Voltar</button></div>
   <div class="avisoStock"></div>
   <select id="mesaSelect" class="mesaSel" onchange="selecionarMesa(this.value)"><option value="">Selecione a Venda</option></select>
+  <button id="btnRmPe" class="hidden" onclick="removerEmPe()">Remover cliente em pé</button>
   <select id="categoriaAtendimento" onchange="limparProd()"></select>
   <div class="combo sbox"><svg class='ic'><use href='#i-search'/></svg>
     <input id="prodBusca" placeholder="Selecione o produto" autocomplete="off" onfocus="this.select();filtrarProd()" oninput="digitarProd()" onkeydown="if(event.key==='Enter'){const x=document.querySelector('#prodLista div[onclick]');if(x)x.click();event.preventDefault()}">
@@ -337,7 +339,7 @@ function loadCfg(){
 }
 function loadOp(){
   const o=rd("bar_op",null)||rd("bar",{});
-  return {mesas:o.mesas||{},historico:o.historico||[],aberturas:o.aberturas||[],numeroFatura:o.numeroFatura||1,numeroAbertura:o.numeroAbertura||1,removidas:o.removidas||[],caixa:o.caixa||null,ultimoFecho:o.ultimoFecho||null};
+  return {mesas:o.mesas||{},historico:o.historico||[],aberturas:o.aberturas||[],numeroFatura:o.numeroFatura||1,numeroAbertura:o.numeroAbertura||1,removidas:o.removidas||[],caixa:o.caixa||null,ultimoFecho:o.ultimoFecho||null,emPe:o.emPe||{}};
 }
 const saveCfg=()=>wr("bar_cfg",cfg), saveOp=()=>wr("bar_op",op);
 window.addEventListener("storage",e=>{if(e.key==="bar_cfg"||e.key==="bar_op"){sync();render();}});
@@ -408,14 +410,40 @@ function imprimirAbertura(a,g){
 }
 
 // ---- Atendimento ----
+const rotMesa=k=>{k=String(k||"");if(/^\d+$/.test(k))return "Venda "+k;if(k==="H")return "Na hora";if(k[0]==="P"){const e=(op.emPe||{})[k.slice(1)];return "Em pé: "+(e?e.desc:"cliente")}return k};
 function selecionarMesa(v){
-  sync();mesaAtual=v;
+  sync();op.emPe=op.emPe||{};
+  if(v==="NP"){
+    const t=prompt("Descrição do cliente (ex.: senhora de camisa azul)");
+    if(t===null||!t.trim()){render();return}
+    const id=Date.now().toString(36);
+    op.emPe[id]={desc:t.trim().slice(0,60),t:Date.now()};
+    v="P"+id;op.mesas[v]=[];saveOp();
+  }
+  mesaAtual=v;
   if(mesaAtual&&!op.mesas[mesaAtual]){op.mesas[mesaAtual]=[];saveOp()}
   render();
 }
+function removerEmPe(){
+  sync();const k=mesaAtual;
+  if(!k||k[0]!=="P")return;
+  if((op.mesas[k]||[]).length){alert("Retire primeiro os artigos do carrinho");return}
+  if(!confirm("Remover este cliente em pé?"))return;
+  delete op.mesas[k];delete (op.emPe||{})[k.slice(1)];mesaAtual=null;saveOp();render();
+}
+function montarOpcoes(){
+  const ocup=k=>op.mesas[k]&&op.mesas[k].length>0;
+  let h='<option value="">Selecione a Venda</option><optgroup label="Vendas">';
+  for(let i=1;i<=MESAS;i++)h+=`<option value="${i}" style="background-color:${ocup(i)?"#fff3cd":"#d4edda"}">Venda ${i}${ocup(i)?" (em curso)":""}</option>`;
+  h+='</optgroup><optgroup label="Em pé">';
+  Object.keys(op.emPe||{}).forEach(id=>{const k="P"+id;h+=`<option value="${k}" style="background-color:${ocup(k)?"#fff3cd":"#d4edda"}">${esc(op.emPe[id].desc)}${ocup(k)?" (em curso)":""}</option>`});
+  h+='<option value="NP">➕ Novo cliente em pé…</option></optgroup><optgroup label="Na hora">';
+  h+=`<option value="H">Na hora${ocup("H")?" (em curso)":""}</option></optgroup>`;
+  document.querySelectorAll(".mesaSel").forEach(x=>{x.innerHTML=h});
+}
 function atualizarKpis(){
   const tot=op.historico.reduce((t,v)=>t+v.total,0),oc=Object.values(op.mesas).filter(c=>c.length>0).length;
-  $("kpis").innerHTML=`<div class="kpi"><svg class='ic'><use href='#i-receipt'/></svg><div><small>Faturado</small><b>${fmt(tot)}</b></div></div><div class="kpi"><svg class='ic'><use href='#i-cart'/></svg><div><small>Vendas</small><b>${op.historico.length}</b></div></div><div class="kpi"><svg class='ic'><use href='#i-box'/></svg><div><small>Vendas em curso</small><b>${oc}/${MESAS}</b></div></div>`;
+  $("kpis").innerHTML=`<div class="kpi"><svg class='ic'><use href='#i-receipt'/></svg><div><small>Faturado</small><b>${fmt(tot)}</b></div></div><div class="kpi"><svg class='ic'><use href='#i-cart'/></svg><div><small>Vendas</small><b>${op.historico.length}</b></div></div><div class="kpi"><svg class='ic'><use href='#i-box'/></svg><div><small>Vendas em curso</small><b>${oc}</b></div></div>`;
 }
 function atualizarAvisoStock(){
   const beb=cfg.produtos.filter(p=>ctl(p)&&p.e<=lim(p).a).sort(porNome);
@@ -489,13 +517,9 @@ function atualizarCarrinho(){
   calcularTroco();
   $("listaConta").innerHTML=c.map(i=>`<tr><td>${esc(i.n)}</td><td>${i.q}</td><td>${fmt(i.p*i.q)}</td></tr>`).join("")||`<tr><td colspan="3">Selecione uma venda com artigos.</td></tr>`;
   $("totalConta").innerText=fmt(mesaAtual?totalMesa():0);
-  for(let i=1;i<=MESAS;i++){
-    const oc=op.mesas[i]&&op.mesas[i].length>0;
-    document.querySelectorAll(`.mesaSel option[value="${i}"]`).forEach(o=>{
-      o.style.backgroundColor=oc?"#fff3cd":"#d4edda";o.textContent=`Venda ${i}${oc?" (em curso)":""}`;
-    });
-  }
+  montarOpcoes();
   document.querySelectorAll(".mesaSel").forEach(x=>x.value=mesaAtual||"");
+  $("btnRmPe").classList.toggle("hidden",!(mesaAtual&&mesaAtual[0]==="P"&&!c.length));
 }
 function removerItem(x){
   sync();if(!mesaAtual)return;
@@ -541,8 +565,11 @@ function pedirConta(){
     if(isNaN(rec)||rec<t){alert("Valor recebido insuficiente");return}
     tr=rec-t;
   }
-  const v={fatura:op.numeroFatura++,mesa:mesaAtual,data:new Date().toLocaleString("pt-PT"),itens:c.map(i=>({...i})),total:t,pagamento:pag,recebido:rec,troco:tr,transf,operador:op.caixa.operador.nome,turno:op.caixa.turno};
-  op.historico.push(v);op.mesas[mesaAtual]=[];saveOp();
+  const v={fatura:op.numeroFatura++,mesa:/^\d+$/.test(String(mesaAtual))?mesaAtual:rotMesa(mesaAtual),tipo:/^\d+$/.test(String(mesaAtual))?"venda":(mesaAtual==="H"?"hora":"empe"),data:new Date().toLocaleString("pt-PT"),itens:c.map(i=>({...i})),total:t,pagamento:pag,recebido:rec,troco:tr,transf,operador:op.caixa.operador.nome,turno:op.caixa.turno};
+  op.historico.push(v);
+  if(mesaAtual[0]==="P"){delete op.mesas[mesaAtual];delete (op.emPe||{})[mesaAtual.slice(1)];mesaAtual=null}
+  else op.mesas[mesaAtual]=[];
+  saveOp();
   c.forEach(i=>{const p=cfg.produtos.find(x=>x.id===i.id);if(p&&conta(p))movReg(p,"venda",i.q,-i.q,"Fatura "+pad(v.fatura),i.p*i.q)});saveCfg();
   $("pagamento").value="";$("recebido").value="";aoMudarPagamento();
   render();imprimirFatura(v,true);
@@ -551,7 +578,7 @@ function pedirConta(){
 // ---- Histórico ----
 function listarHistorico(){
   $("abertUl").innerHTML=op.aberturas.slice(-20).reverse().map(a=>`<li><b>Abertura nº A-${pad(a.n)}</b> – ${esc(a.turno)}<br>${esc(a.data)}<br>Operador: ${esc(a.operador.nome)} | Fundo: ${fmt(a.fundo)}<br><button onclick="reimprimirAbertura(${a.n})"><svg class='ic'><use href='#i-print'/></svg>Imprimir / PDF</button></li>`).join("")||"<li>Sem aberturas.</li>";
-  $("historicoUl").innerHTML=op.historico.map(v=>`<li><b>Fatura nº ${pad(v.fatura)}</b> - Venda ${v.mesa}<br>${esc(v.data)}<br>Total: ${fmt(v.total)}<br>${v.pagamento==="Dinheiro"?"Recebido: "+fmt(v.recebido)+" | Troco: "+fmt(v.troco):"Pagamento: "+esc(v.pagamento)+(v.transf?" ("+esc(v.transf.tipo)+": "+esc(v.transf.valor)+")":"")}<br><button onclick="reimprimir(${v.fatura})"><svg class='ic'><use href='#i-print'/></svg>Imprimir / PDF</button></li>`).join("");
+  $("historicoUl").innerHTML=op.historico.map(v=>`<li><b>Fatura nº ${pad(v.fatura)}</b> - ${/^\d+$/.test(String(v.mesa))?"Venda "+v.mesa:esc(v.mesa)}<br>${esc(v.data)}<br>Total: ${fmt(v.total)}<br>${v.pagamento==="Dinheiro"?"Recebido: "+fmt(v.recebido)+" | Troco: "+fmt(v.troco):"Pagamento: "+esc(v.pagamento)+(v.transf?" ("+esc(v.transf.tipo)+": "+esc(v.transf.valor)+")":"")}<br><button onclick="reimprimir(${v.fatura})"><svg class='ic'><use href='#i-print'/></svg>Imprimir / PDF</button></li>`).join("");
 }
 function reimprimir(n){const v=op.historico.find(h=>h.fatura===n);if(v)imprimirFatura(v)}
 function reimprimirAbertura(n){const a=op.aberturas.find(h=>h.n===n);if(a)imprimirAbertura(a)}
@@ -670,7 +697,7 @@ function fecharCaixa(){
   const atual={};cfg.produtos.forEach(p=>{if(p.e!==null&&p.e!==undefined)atual[p.id]=p.e});
   const mov=movTurno(op.caixa);
   const r={mov,emitido:new Date().toLocaleString("pt-PT"),vendas:op.historico.map(v=>({...v})),abertura:op.caixa,atual,removidas:op.removidas};
-  op.ultimoFecho=r;op.historico=[];op.removidas=[];op.caixa=null;op.mesas={};saveOp();
+  op.ultimoFecho=r;op.historico=[];op.removidas=[];op.caixa=null;op.mesas={};op.emPe={};saveOp();
   mesaAtual=null;$("mesaSelect").value="";vista="vMenu";render();
   $("resumoCaixa").innerText="";
   imprimirFecho(r,true);
@@ -723,7 +750,6 @@ function imprimirFecho(r,g){
     <div class="f-by">by <b>GS Business</b> | Gaspar Sebastião</div>`,`Fecho_A-${pad(A.n)}`,g);
 }
 
-for(let i=1;i<=MESAS;i++)document.querySelectorAll(".mesaSel").forEach(x=>x.innerHTML+=`<option value="${i}">Venda ${i}</option>`);
 sync();render();atualizarPastaUI();
 </script>
 <div id="licScreen" class="ov hidden" style="z-index:3000"><div class="ovcard">

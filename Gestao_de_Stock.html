@@ -212,7 +212,8 @@ details.vcd[open]{padding-bottom:12px}
 .combo-l div{padding:11px 12px;border-bottom:1px solid #f0f2f1;cursor:pointer}
 .combo-l div:hover{background:#faf3dc}.combo-l small{color:#6b7280}
 .ovcard select{width:100%;padding:11px 12px;margin-top:8px;font-size:15px;font-family:inherit;color:#1f2937;background:#fff;border:1px solid #d1d5db;border-radius:10px}
-</style></head><body>
+</style><script src="natal.js"></script>
+</head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6"/></symbol>
 <symbol id="i-print" viewBox="0 0 24 24"><path d="M6 9V3h12v6"/><rect x="4" y="9" width="16" height="8" rx="2"/><path d="M7 14h10v7H7z"/></symbol>
@@ -662,7 +663,7 @@ function imprimirEtiquetas(){
 }
 
 // ---- Controlo de Caducidade ----
-const VC_G=[["Bebidas","pref",60,30,15],["Comida","consumir",50,30,20],["Petisco","pref",60,30,15],["Bolachas e Biscoitos","pref",60,30,15],["Lacticínios","consumir",50,30,20],["Enlatados","pref",60,25,10],["Chocolates e Semelhantes","pref",60,30,15],["Cosméticos","pref",60,25,10],["Bolos","consumir",50,30,20],["Batatas Fritas e Fritos","pref",60,30,15],["Gomas","pref",60,30,15],["Pastilhas","pref",60,30,15],["Papas de Cereais","pref",60,30,15]];
+const VC_G=[["Bebidas","pref",60,30,15],["Bolachas e Biscoitos","pref",60,30,15],["Lacticínios","consumir",50,30,20],["Enlatados","pref",60,25,10],["Chocolates e Sementes","pref",60,30,15],["Cosméticos","pref",60,25,10],["Bolos e Pães","consumir",50,30,20],["Batatas Fritas e Fritos","pref",60,30,15],["Gomas","pref",60,30,15],["Pastilhas","pref",60,30,15],["Papas de Cereais","pref",60,30,15],["Frutas e Frutos","consumir",60,35,20]];
 const VC_ST={retirar:{t:"Retirar",c:"#374151",bg:"#e5e7eb"},promo:{t:"Promoção",c:"#b91c1c",bg:"#fee2e2"},proxima:{t:"Próxima",c:"#a16207",bg:"#fef9c3"},bom:{t:"Bom",c:"#15803d",bg:"#dcfce7"},muito:{t:"Muito Bom",c:"#1d4ed8",bg:"#dbeafe"}};
 const vcTipo=t=>t==="consumir"?"Consumir até":"De preferência antes de";
 const vcD=s=>{const [y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d)};
@@ -672,13 +673,28 @@ const vcF=s=>s.split("-").reverse().join("/");
 let vcAba="tudo",vcFiltro=null,vcEditId=null,vcUlt=vcHoje().getTime();
 function vcInit(){
   let mud=false;
-  if(!cfg.vcGrupos){cfg.vcGrupos=VC_G.map(([nome,tipo,muito,proxima,promo],i)=>({id:i+1,nome,tipo,muito,proxima,promo}));mud=true}
-  VC_G.forEach(([nome,tipo,muito,proxima,promo])=>{if(!cfg.vcGrupos.some(g=>g.nome.toLowerCase()===nome.toLowerCase())){cfg.vcGrupos.push({id:Date.now()+cfg.vcGrupos.length,nome,tipo,muito,proxima,promo});mud=true}});
+  if(!cfg.vcGrupos){cfg.vcGrupos=VC_G.map(([nome,tipo,muito,proxima,promo],i)=>({id:i+1,nome,tipo,muito,proxima,promo}));cfg.vcMig={frutas:true,paes:true};mud=true}
   if(!cfg.vcItens){cfg.vcItens=[];mud=true}
+  cfg.vcMig=cfg.vcMig||{};
+  cfg.vcGrupos.forEach(g=>{if(g.nome==="Chocolates e Semelhantes"){g.nome="Chocolates e Sementes";mud=true}});
+  if(!cfg.vcMig.frutas){
+    if(!cfg.vcGrupos.some(g=>/frut/i.test(g.nome)))cfg.vcGrupos.push({id:Math.max(0,...cfg.vcGrupos.map(g=>g.id))+1,nome:"Frutas e Frutos",tipo:"consumir",muito:60,proxima:35,promo:20});
+    cfg.vcMig.frutas=true;mud=true;
+  }
+  if(!cfg.vcMig.paes){
+    const b=cfg.vcGrupos.find(g=>g.nome==="Bolos");if(b)b.nome="Bolos e Pães";
+    cfg.vcMig.paes=true;mud=true;
+  }
+  if(!cfg.vcMig.base){
+    [["Comida","consumir",50,30,20],["Petisco","pref",60,30,15]].forEach(([nome,tipo,muito,proxima,promo])=>{
+      if(!cfg.vcGrupos.some(g=>g.nome.toLowerCase()===nome.toLowerCase()))cfg.vcGrupos.push({id:Math.max(0,...cfg.vcGrupos.map(g=>g.id))+1,nome,tipo,muito,proxima,promo});
+    });
+    cfg.vcMig.base=true;mud=true;
+  }
   const ANT={Bebida:"Bebidas",Mercearia:"Comida","Snacks e Doces":"Petisco"};
   (cfg.produtos||[]).forEach(p=>{
     const nomeG=ANT[p.categoria]||p.categoria;
-    if(!cfg.vcGrupos.some(x=>x.id===p.vcGrupo)){const nm=String(nomeG||"Outros");let g=cfg.vcGrupos.find(x=>x.nome.toLowerCase()===nm.toLowerCase());if(!g){g={id:Date.now()+cfg.vcGrupos.length,nome:nm,tipo:"pref",muito:60,proxima:30,promo:15};cfg.vcGrupos.push(g)}p.vcGrupo=g.id;mud=true}
+    if(!cfg.vcGrupos.some(x=>x.id===p.vcGrupo)){const nm=String(nomeG||"Outros");let g=cfg.vcGrupos.find(x=>x.nome.toLowerCase()===nm.toLowerCase());if(!g){g={id:Math.max(0,...cfg.vcGrupos.map(x=>x.id))+1,nome:nm,tipo:"pref",muito:60,proxima:30,promo:15};cfg.vcGrupos.push(g)}p.vcGrupo=g.id;mud=true}
     const g=cfg.vcGrupos.find(x=>x.id===p.vcGrupo);
     if(g&&p.categoria!==g.nome){p.categoria=g.nome;mud=true}
   });
@@ -795,7 +811,7 @@ function vcRemover(id){
 }
 function vcGrpDesenhar(){
   sync();vcInit();
-  $("vcGrpPanel").innerHTML=cfg.vcGrupos.map(g=>`<div class="vcg"><b>${esc(g.nome)}</b>
+  $("vcGrpPanel").innerHTML=cfg.vcGrupos.map(g=>`<div class="vcg"><input id="gp${g.id}n" value="${esc(g.nome)}" aria-label="Nome do grupo" style="font-weight:700;margin-top:0">
     <select id="gp${g.id}t"><option value="pref"${g.tipo==="pref"?" selected":""}>De preferência antes de</option><option value="consumir"${g.tipo==="consumir"?" selected":""}>Consumir até</option></select>
     <div class="g3"><div><small>Bom até (%)</small><input id="gp${g.id}m" type="number" min="1" max="100" value="${g.muito}"></div><div><small>Próxima até (%)</small><input id="gp${g.id}x" type="number" min="1" max="100" value="${g.proxima}"></div><div><small>Promoção até (%)</small><input id="gp${g.id}p" type="number" min="1" max="100" value="${g.promo}"></div></div>
     <button class="ed" style="margin-top:6px" onclick="vcGrpRemover(${g.id})">Remover grupo</button></div>`).join("");
@@ -805,6 +821,11 @@ function vcGrpGuardar(){
   for(const g of cfg.vcGrupos){
     const t=$("gp"+g.id+"t"),m=parseInt($("gp"+g.id+"m").value),x=parseInt($("gp"+g.id+"x").value),p=parseInt($("gp"+g.id+"p").value);
     if(!t)continue;
+    const nm=($("gp"+g.id+"n")||{}).value;
+    if(nm!==undefined){const n2=nm.trim();
+      if(!n2){alert("O nome do grupo não pode ficar vazio");return}
+      if(cfg.vcGrupos.some(o=>o.id!==g.id&&o.nome.toLowerCase()===n2.toLowerCase())){alert(`Já existe um grupo com o nome “${n2}”`);return}
+      g.nome=n2}
     if([m,x,p].some(isNaN)||!(p>0&&p<x&&x<m&&m<=100)){alert(`Grupo “${g.nome}”: use valores em que Promoção < Próxima < Bom (máx. 100).`);return}
     g.tipo=t.value;g.muito=m;g.proxima=x;g.promo=p;
   }
