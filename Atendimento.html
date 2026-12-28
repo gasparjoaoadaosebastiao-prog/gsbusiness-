@@ -290,7 +290,7 @@ section table{font-size:13px}
     <datalist id="cliNifs"></datalist>
     <input id="cliNome" placeholder="Nome do cliente" autocomplete="off">
     <input id="cliEnd" placeholder="Morada (opcional)" autocomplete="off">
-    <small>Se o cliente não pedir, a fatura sai como “Consumidor final”.</small>
+    <small>Opcional: serve de apoio para emitir a fatura oficial no software certificado.</small>
     <button type="button" class="sec" onclick="cliLimpar()">Limpar dados do cliente</button>
   </details>
   <select id="pagamento" onchange="aoMudarPagamento()">
@@ -302,7 +302,7 @@ section table{font-size:13px}
   </div>
   <input id="recebido" type="number" min="0" placeholder="Valor recebido (dinheiro)">
   <div class="troco"><span>Troco</span><b id="troco">0 Kz</b></div>
-  <button onclick="pedirConta()"><svg class='ic'><use href='#i-receipt'/></svg>Finalizar e Imprimir Fatura</button>
+  <button onclick="pedirConta()"><svg class='ic'><use href='#i-receipt'/></svg>Finalizar e Imprimir Documento</button>
 </section>
 
 <section class="view hidden" id="vHist">
@@ -650,7 +650,7 @@ function pedirConta(){
 // ---- Histórico ----
 function listarHistorico(){
   $("abertUl").innerHTML=op.aberturas.slice(-20).reverse().map(a=>`<li><b>Abertura nº A-${pad(a.n)}</b> – ${esc(a.turno)}<br>${esc(a.data)}<br>Operador: ${esc(a.operador.nome)} | Fundo: ${fundoTxt(a)}<br><button onclick="reimprimirAbertura(${a.n})"><svg class='ic'><use href='#i-print'/></svg>Imprimir / PDF</button></li>`).join("")||"<li>Sem aberturas.</li>";
-  $("historicoUl").innerHTML=op.historico.map(v=>`<li><b>Fatura nº ${pad(v.fatura)}</b> - ${/^\d+$/.test(String(v.mesa))?"Mesa "+v.mesa:esc(v.mesa)}<br>${esc(v.data)}<br>${v.cliente&&(v.cliente.nome||v.cliente.nif)?"Cliente: "+esc(v.cliente.nome||"")+(v.cliente.nif?" · NIF "+esc(v.cliente.nif):"")+"<br>":""}Total: ${fmt(v.total)}<br>${v.pagamento==="Dinheiro"?"Recebido: "+fmt(v.recebido)+" | Troco: "+fmt(v.troco):"Pagamento: "+esc(v.pagamento)+(v.transf?" ("+esc(v.transf.tipo)+": "+esc(v.transf.valor)+")":"")}<br><button onclick="reimprimir(${v.fatura})"><svg class='ic'><use href='#i-print'/></svg>Imprimir / PDF</button></li>`).join("");
+  $("historicoUl").innerHTML=op.historico.map(v=>`<li><b>Documento nº ${pad(v.fatura)}</b> - ${/^\d+$/.test(String(v.mesa))?"Mesa "+v.mesa:esc(v.mesa)}<br>${esc(v.data)}<br>${v.cliente&&(v.cliente.nome||v.cliente.nif)?"Cliente: "+esc(v.cliente.nome||"")+(v.cliente.nif?" · NIF "+esc(v.cliente.nif):"")+"<br>":""}Total: ${fmt(v.total)}<br>${v.pagamento==="Dinheiro"?"Recebido: "+fmt(v.recebido)+" | Troco: "+fmt(v.troco):"Pagamento: "+esc(v.pagamento)+(v.transf?" ("+esc(v.transf.tipo)+": "+esc(v.transf.valor)+")":"")}<br><button onclick="reimprimir(${v.fatura})"><svg class='ic'><use href='#i-print'/></svg>Imprimir / PDF</button></li>`).join("");
 }
 function reimprimir(n){const v=op.historico.find(h=>h.fatura===n);if(v)imprimirFatura(v)}
 function reimprimirAbertura(n){const a=op.aberturas.find(h=>h.n===n);if(a)imprimirAbertura(a)}
@@ -664,7 +664,7 @@ async function imprimirFatura(v,g) {
         ${emp.nif ? `<p>NIF: ${esc(emp.nif)}</p>` : ""}
         ${emp.end ? `<p>${esc(emp.end)}</p>` : ""}
         ${emp.tel ? `<p>Tel: ${esc(emp.tel)}</p>` : ""}</div></div>
-      <div class="f-tit"><h2>FATURA</h2><p><b>Nº ${String(v.fatura).padStart(4, "0")}</b></p></div>
+      <div class="f-tit"><h2>DOCUMENTO INTERNO</h2><p><b>Nº ${String(v.fatura).padStart(4, "0")}</b></p><p style="font-size:9px;margin-top:2px">Controlo interno. Não é fatura.</p></div>
     </div>
     <div class="f-info">
       <div><b>Venda:</b> ${esc(v.mesa)}</div>
@@ -672,7 +672,7 @@ async function imprimirFatura(v,g) {
       <div><b>Data:</b> ${esc(v.data)}</div>
       <div><b>Pagamento:</b> ${esc(v.pagamento)}${v.transf ? ` (${esc(v.transf.tipo)}: ${esc(v.transf.valor)})` : ""}</div>
     </div>
-    <div class="f-cli"><b>Cliente:</b> ${v.cliente && (v.cliente.nome || v.cliente.nif) ? `${esc(v.cliente.nome || "")}${v.cliente.nif ? ` &nbsp;·&nbsp; <b>NIF:</b> ${esc(v.cliente.nif)}` : ""}${v.cliente.end ? `<br>${esc(v.cliente.end)}` : ""}` : "Consumidor final"}</div>
+    <div class="f-cli"><b>Cliente:</b> ${v.cliente && (v.cliente.nome || v.cliente.nif) ? `${esc(v.cliente.nome || "")}${v.cliente.nif ? ` &nbsp;·&nbsp; <b>NIF:</b> ${esc(v.cliente.nif)}` : ""}${v.cliente.end ? `<br>${esc(v.cliente.end)}` : ""}` : "Sem dados do cliente"}</div>
     <table>
       <thead><tr><th style="width:6%">#</th><th>Descrição</th><th class="r" style="width:10%">Qtd</th>
       <th class="r" style="width:20%">Preço Unit.</th><th class="r" style="width:20%">Subtotal</th></tr></thead>
@@ -878,9 +878,9 @@ function imprimirFecho(r,g){
     <div class="f-h3">Produtos vendidos</div>
     <table><thead><tr><th>Produto</th><th class="r">Qtd</th><th class="r">Valor</th></tr></thead><tbody>${lProd}</tbody></table>
     <div class="f-h3">Detalhe das faturas</div>
-    <table><thead><tr><th>Fatura</th><th>Venda</th><th>Data/Hora</th><th>Pagamento</th><th class="r">Total</th></tr></thead><tbody>${lVend}</tbody></table>
+    <table><thead><tr><th>Documento</th><th>Venda</th><th>Data/Hora</th><th>Pagamento</th><th class="r">Total</th></tr></thead><tbody>${lVend}</tbody></table>
     ${rem.length?`<div class="f-h3">Faturas removidas no turno</div>
-    <table><thead><tr><th>Fatura</th><th>Venda</th><th>Motivo</th><th>Removida em</th><th class="r">Total</th></tr></thead><tbody>${rem.map(x=>`<tr><td>${pad(x.fatura)}</td><td>${esc(x.mesa)}</td><td>${esc(x.motivo)}</td><td>${esc(x.quando)}</td><td class="r">${fmt(x.total)}</td></tr>`).join("")}</tbody></table>`:""}
+    <table><thead><tr><th>Documento</th><th>Venda</th><th>Motivo</th><th>Removida em</th><th class="r">Total</th></tr></thead><tbody>${rem.map(x=>`<tr><td>${pad(x.fatura)}</td><td>${esc(x.mesa)}</td><td>${esc(x.motivo)}</td><td>${esc(x.quando)}</td><td class="r">${fmt(x.total)}</td></tr>`).join("")}</tbody></table>`:""}
     <div class="f-h3">Conferência de caixa</div>
     ${confCaixa(r,A,din,pag)}
     <div class="f-assin"><div>Operador: ${esc(A.operador.nome)}</div><div>Gerência</div></div>
