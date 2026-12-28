@@ -185,6 +185,10 @@ section table{font-size:13px}
 .kpi .ic{width:22px;height:22px}
 .kpi{gap:6px}
 .kpi b{font-size:13px;white-space:nowrap}
+.cli{border:1px solid #e3cf8c;background:#fffdf5;border-radius:12px;padding:10px 12px;margin-top:10px}
+.cli summary{cursor:pointer;font-weight:700;color:#8a6508}
+.cli small{display:block;color:#6b7280;margin-top:6px}
+.f-cli{margin:0 0 12px;padding:8px 10px;border:1px solid #c9a227;border-radius:4px;font-size:10.5pt;background:#faf3dc;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 </style><script src="natal.js"></script>
 </head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -255,9 +259,9 @@ section table{font-size:13px}
   </div>
   <div class="pos-grid">
     <div class="pos-main">
-      <select id="categoriaAtendimento" onchange="limparProd()"></select>
+      <select id="categoriaAtendimento" class="hidden" onchange="limparProd()"></select>
       <div class="combo sbox"><svg class='ic'><use href='#i-search'/></svg>
-        <input id="prodBusca" placeholder="Referência ou descrição do produto" autocomplete="off" onfocus="this.select();filtrarProd()" oninput="digitarProd()" onkeydown="if(event.key==='Enter'){const x=document.querySelector('#prodLista div[onclick]');if(x)x.click();event.preventDefault()}">
+        <input id="prodBusca" placeholder="Nome ou código de barras do produto" autocomplete="off" onfocus="this.select();filtrarProd()" oninput="digitarProd()" onkeydown="if(event.key==='Enter'){const x=document.querySelector('#prodLista div[onclick]');if(x)x.click();event.preventDefault()}">
         <input type="hidden" id="produtoSelectAtendimento">
         <div id="prodLista" class="combo-l hidden"></div>
       </div>
@@ -281,6 +285,14 @@ section table{font-size:13px}
   <select id="mesaSelect2" class="mesaSel" onchange="selecionarMesa(this.value)"><option value="">Selecione a Venda</option></select>
   <table><thead><tr><th>Produto</th><th>Qtd</th><th>Subtotal</th></tr></thead><tbody id="listaConta"></tbody></table>
   <div class="totalbox"><span>Total a pagar</span><b id="totalConta">0 Kz</b></div>
+  <details id="cliBox" class="cli"><summary>Dados do cliente (opcional)</summary>
+    <input id="cliNif" placeholder="NIF do cliente" autocomplete="off" list="cliNifs" oninput="cliAuto()">
+    <datalist id="cliNifs"></datalist>
+    <input id="cliNome" placeholder="Nome do cliente" autocomplete="off">
+    <input id="cliEnd" placeholder="Morada (opcional)" autocomplete="off">
+    <small>Se o cliente não pedir, a fatura sai como “Consumidor final”.</small>
+    <button type="button" class="sec" onclick="cliLimpar()">Limpar dados do cliente</button>
+  </details>
   <select id="pagamento" onchange="aoMudarPagamento()">
     <option value="">Forma de Pagamento</option><option>Dinheiro</option><option>Multicaixa</option><option>Transferência</option>
   </select>
@@ -424,6 +436,7 @@ function imprimirAbertura(a,g){
 // ---- Atendimento ----
 const rotMesa=k=>{k=String(k||"");if(/^\d+$/.test(k))return "Mesa "+k;if(k==="H")return "Na hora";if(k[0]==="P"){const e=(op.emPe||{})[k.slice(1)];return "Em pé: "+(e?e.desc:"cliente")}return k};
 function selecionarMesa(v){
+  if(v!==mesaAtual&&typeof cliLimpar==="function")cliLimpar();
   sync();op.emPe=op.emPe||{};
   if(v==="NP"){
     const t=prompt("Descrição do cliente (ex.: senhora de camisa azul)");
@@ -507,8 +520,8 @@ function atualizarProdutosAtendimento(){
 function filtrarProd(){
   const cat=$("categoriaAtendimento").value,box=$("prodLista");
   const q=$("produtoSelectAtendimento").value?"":nz($("prodBusca").value.trim());
-  const l=cfg.produtos.filter(p=>(!cat||p.categoria===cat)&&(!q||nz(p.n).includes(q)||String(p.cb||"").includes(q))).sort(porNome);
-  box.innerHTML=l.map(p=>`<div onclick="escolherProd(${p.id})"><b>${esc(p.n)}</b>${p.ilim?` <small>(Ilimitado: ${p.e})</small>`:ctl(p)?` <small>(Stock: ${p.e})</small>${emReserva(p)?` <small style="color:#b42318">– reserva</small>`:""}`:""}${cat?"":` <small>– ${p.categoria}</small>`}</div>`).join("")||`<div style="color:#6b7280;cursor:default">Nenhum produto encontrado</div>`;
+  const l=cfg.produtos.filter(p=>(!cat||p.categoria===cat)&&(!q||nz(p.n).includes(q)||String(p.codigo||p.cb||"").includes(q))).sort(porNome);
+  box.innerHTML=l.map(p=>`<div onclick="escolherProd(${p.id})"><b>${esc(p.n)}</b>${p.ilim?` <small>(Ilimitado: ${p.e})</small>`:ctl(p)?` <small>(Stock: ${p.e})</small>${emReserva(p)?` <small style="color:#b42318">– reserva</small>`:""}`:""}${cat?"":` <small>– ${esc(p.categoria||"")}${p.codigo?" · "+esc(p.codigo):""}</small>`}</div>`).join("")||`<div style="color:#6b7280;cursor:default">Nenhum produto encontrado</div>`;
   box.classList.remove("hidden");
 }
 function digitarProd(){$("produtoSelectAtendimento").value="";filtrarProd()}
@@ -587,6 +600,16 @@ function atualizarTransf(){
   d.value=t==="IBAN"?(emp.iban||""):t==="Express"?(emp.express||""):"";
   d.placeholder=t&&!d.value?"Preencha em Dados do Estabelecimento":"Dados para transferência";
 }
+function cliDados(){
+  const nif=$("cliNif").value.trim().toUpperCase().replace(/\s+/g,""),nome=$("cliNome").value.trim(),end=$("cliEnd").value.trim();
+  return (nif||nome||end)?{nif,nome,end}:null;
+}
+function cliLimpar(){["cliNif","cliNome","cliEnd"].forEach(i=>$(i).value="");$("cliBox").open=false}
+function cliAuto(){
+  const n=$("cliNif").value.trim().toUpperCase().replace(/\s+/g,""),c=(cfg.clientes||[]).find(x=>x.nif===n);
+  if(c){$("cliNome").value=c.nome||"";$("cliEnd").value=c.end||""}
+}
+$("cliBox").addEventListener("toggle",()=>{if($("cliBox").open){sync();$("cliNifs").innerHTML=(cfg.clientes||[]).map(c=>`<option value="${esc(c.nif)}">${esc(c.nome||"")}</option>`).join("")}});
 function pedirConta(){
   sync();
   if(!op.caixa){alert("Abra o caixa primeiro");return}
@@ -602,26 +625,32 @@ function pedirConta(){
     if(!vl){alert("Preencha o "+tp+" em Dados do Estabelecimento");return}
     transf={tipo:tp,valor:vl};
   }
+  const cli=cliDados();
+  if(cli){
+    if(cli.nif&&!/^[A-Z0-9]{5,20}$/.test(cli.nif)){alert("NIF inválido. Use entre 5 e 20 letras ou números, sem espaços.");$("cliBox").open=true;return}
+    if(cli.nif&&!cli.nome){alert("Indique também o nome do cliente.");$("cliBox").open=true;return}
+  }
   const t=totalMesa();let rec=null,tr=0;
   if(pag==="Dinheiro"){
     rec=parseFloat($("recebido").value);
     if(isNaN(rec)||rec<t){alert("Valor recebido insuficiente");return}
     tr=rec-t;
   }
-  const v={fatura:op.numeroFatura++,mesa:/^\d+$/.test(String(mesaAtual))?mesaAtual:rotMesa(mesaAtual),tipo:/^\d+$/.test(String(mesaAtual))?"venda":(mesaAtual==="H"?"hora":"empe"),data:new Date().toLocaleString("pt-PT"),itens:c.map(i=>({...i})),total:t,pagamento:pag,recebido:rec,troco:tr,transf,operador:op.caixa.operador.nome,turno:op.caixa.turno};
+  const v={fatura:op.numeroFatura++,mesa:/^\d+$/.test(String(mesaAtual))?mesaAtual:rotMesa(mesaAtual),tipo:/^\d+$/.test(String(mesaAtual))?"venda":(mesaAtual==="H"?"hora":"empe"),data:new Date().toLocaleString("pt-PT"),itens:c.map(i=>({...i})),total:t,pagamento:pag,recebido:rec,troco:tr,transf,operador:op.caixa.operador.nome,turno:op.caixa.turno,cliente:cli};
   op.historico.push(v);
   if(mesaAtual[0]==="P"){delete op.mesas[mesaAtual];delete (op.emPe||{})[mesaAtual.slice(1)];mesaAtual=null}
   else op.mesas[mesaAtual]=[];
   saveOp();
+  if(cli&&cli.nif){cfg.clientes=cfg.clientes||[];const k=cfg.clientes.find(x=>x.nif===cli.nif);if(k){k.nome=cli.nome;k.end=cli.end}else cfg.clientes.push({nif:cli.nif,nome:cli.nome,end:cli.end})}
   c.forEach(i=>{const p=cfg.produtos.find(x=>x.id===i.id);if(p&&conta(p))movReg(p,"venda",i.q,-i.q,"Fatura "+pad(v.fatura),i.p*i.q)});saveCfg();
-  $("pagamento").value="";$("recebido").value="";aoMudarPagamento();
+  $("pagamento").value="";$("recebido").value="";aoMudarPagamento();cliLimpar();
   render();imprimirFatura(v,true);
 }
 
 // ---- Histórico ----
 function listarHistorico(){
   $("abertUl").innerHTML=op.aberturas.slice(-20).reverse().map(a=>`<li><b>Abertura nº A-${pad(a.n)}</b> – ${esc(a.turno)}<br>${esc(a.data)}<br>Operador: ${esc(a.operador.nome)} | Fundo: ${fundoTxt(a)}<br><button onclick="reimprimirAbertura(${a.n})"><svg class='ic'><use href='#i-print'/></svg>Imprimir / PDF</button></li>`).join("")||"<li>Sem aberturas.</li>";
-  $("historicoUl").innerHTML=op.historico.map(v=>`<li><b>Fatura nº ${pad(v.fatura)}</b> - ${/^\d+$/.test(String(v.mesa))?"Mesa "+v.mesa:esc(v.mesa)}<br>${esc(v.data)}<br>Total: ${fmt(v.total)}<br>${v.pagamento==="Dinheiro"?"Recebido: "+fmt(v.recebido)+" | Troco: "+fmt(v.troco):"Pagamento: "+esc(v.pagamento)+(v.transf?" ("+esc(v.transf.tipo)+": "+esc(v.transf.valor)+")":"")}<br><button onclick="reimprimir(${v.fatura})"><svg class='ic'><use href='#i-print'/></svg>Imprimir / PDF</button></li>`).join("");
+  $("historicoUl").innerHTML=op.historico.map(v=>`<li><b>Fatura nº ${pad(v.fatura)}</b> - ${/^\d+$/.test(String(v.mesa))?"Mesa "+v.mesa:esc(v.mesa)}<br>${esc(v.data)}<br>${v.cliente&&(v.cliente.nome||v.cliente.nif)?"Cliente: "+esc(v.cliente.nome||"")+(v.cliente.nif?" · NIF "+esc(v.cliente.nif):"")+"<br>":""}Total: ${fmt(v.total)}<br>${v.pagamento==="Dinheiro"?"Recebido: "+fmt(v.recebido)+" | Troco: "+fmt(v.troco):"Pagamento: "+esc(v.pagamento)+(v.transf?" ("+esc(v.transf.tipo)+": "+esc(v.transf.valor)+")":"")}<br><button onclick="reimprimir(${v.fatura})"><svg class='ic'><use href='#i-print'/></svg>Imprimir / PDF</button></li>`).join("");
 }
 function reimprimir(n){const v=op.historico.find(h=>h.fatura===n);if(v)imprimirFatura(v)}
 function reimprimirAbertura(n){const a=op.aberturas.find(h=>h.n===n);if(a)imprimirAbertura(a)}
@@ -643,6 +672,7 @@ async function imprimirFatura(v,g) {
       <div><b>Data:</b> ${esc(v.data)}</div>
       <div><b>Pagamento:</b> ${esc(v.pagamento)}${v.transf ? ` (${esc(v.transf.tipo)}: ${esc(v.transf.valor)})` : ""}</div>
     </div>
+    <div class="f-cli"><b>Cliente:</b> ${v.cliente && (v.cliente.nome || v.cliente.nif) ? `${esc(v.cliente.nome || "")}${v.cliente.nif ? ` &nbsp;·&nbsp; <b>NIF:</b> ${esc(v.cliente.nif)}` : ""}${v.cliente.end ? `<br>${esc(v.cliente.end)}` : ""}` : "Consumidor final"}</div>
     <table>
       <thead><tr><th style="width:6%">#</th><th>Descrição</th><th class="r" style="width:10%">Qtd</th>
       <th class="r" style="width:20%">Preço Unit.</th><th class="r" style="width:20%">Subtotal</th></tr></thead>
